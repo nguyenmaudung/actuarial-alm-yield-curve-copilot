@@ -981,6 +981,370 @@
       }
     }
   ],
+  "dedication": {
+    "zero": {
+      "cost": 16344723.1041,
+      "premium_over_pv": 0.0,
+      "premium_pct": 0.0,
+      "bonds_held": 20,
+      "units": {
+        "zero_1y": 10000.0,
+        "zero_2y": 10000.0,
+        "zero_3y": 10000.0,
+        "zero_4y": 10000.0,
+        "zero_5y": 10000.0,
+        "zero_6y": 10000.0,
+        "zero_7y": 10000.0,
+        "zero_8y": 10000.0,
+        "zero_9y": 10000.0,
+        "zero_10y": 10000.0,
+        "zero_11y": 10000.0,
+        "zero_12y": 10000.0,
+        "zero_13y": 10000.0,
+        "zero_14y": 10000.0,
+        "zero_15y": 110000.0,
+        "zero_16y": 10000.0,
+        "zero_17y": 10000.0,
+        "zero_18y": 10000.0,
+        "zero_19y": 10000.0,
+        "zero_20y": 10000.0
+      },
+      "peak_cash": 0.0,
+      "surplus_change": {
+        "parallel_up_200bp": 0.0,
+        "parallel_down_200bp": 0.0,
+        "steepener_2s30s": 0.0,
+        "flattener_2s30s": 0.0,
+        "hist_2022_to_max_inversion": 0.0,
+        "hist_2022_to_2023_ye": 0.0
+      },
+      "largest_surplus_change": 0.0,
+      "min_surplus_after_shock": 0.0,
+      "annual": [
+        {
+          "year": 1,
+          "mid_year_cash": 0.0,
+          "year_end_cash": 1000000.0,
+          "paid": 1000000.0,
+          "balance": 0.0
+        },
+        {
+          "year": 2,
+          "mid_year_cash": 0.0,
+          "year_end_cash": 1000000.0,
+          "paid": 1000000.0,
+          "balance": 0.0
+        },
+        {
+          "year": 3,
+          "mid_year_cash": 0.0,
+          "year_end_cash": 1000000.0,
+          "paid": 1000000.0,
+          "balance": 0.0
+        },
+        {
+          "year": 4,
+          "mid_year_cash": 0.0,
+          "year_end_cash": 1000000.0,
+          "paid": 1000000.0,
+          "balance": 0.0
+        },
+        {
+          "year": 5,
+          "mid_year_cash": 0.0,
+          "year_end_cash": 1000000.0,
+          "paid": 1000000.0,
+          "balance": 0.0
+        },
+        {
+          "year": 6,
+          "mid_year_cash": 0.0,
+          "year_end_cash": 1000000.0,
+          "paid": 1000000.0,
+          "balance": 0.0
+        },
+        {
+          "year": 7,
+          "mid_year_cash": 0.0,
+          "year_end_cash": 1000000.0,
+          "paid": 1000000.0,
+          "balance": 0.0
+        },
+        {
+          "year": 8,
+          "mid_year_cash": 0.0,
+          "year_end_cash": 1000000.0,
+          "paid": 1000000.0,
+          "balance": 0.0
+        },
+        {
+          "year": 9,
+          "mid_year_cash": 0.0,
+          "year_end_cash": 1000000.0,
+          "paid": 1000000.0,
+          "balance": 0.0
+        },
+        {
+          "year": 10,
+          "mid_year_cash": 0.0,
+          "year_end_cash": 1000000.0,
+          "paid": 1000000.0,
+          "balance": 0.0
+        },
+        {
+          "year": 11,
+          "mid_year_cash": 0.0,
+          "year_end_cash": 1000000.0,
+          "paid": 1000000.0,
+          "balance": 0.0
+        },
+        {
+          "year": 12,
+          "mid_year_cash": 0.0,
+          "year_end_cash": 1000000.0,
+          "paid": 1000000.0,
+          "balance": 0.0
+        },
+        {
+          "year": 13,
+          "mid_year_cash": 0.0,
+          "year_end_cash": 1000000.0,
+          "paid": 1000000.0,
+          "balance": 0.0
+        },
+        {
+          "year": 14,
+          "mid_year_cash": 0.0,
+          "year_end_cash": 1000000.0,
+          "paid": 1000000.0,
+          "balance": 0.0
+        },
+        {
+          "year": 15,
+          "mid_year_cash": 0.0,
+          "year_end_cash": 11000000.0,
+          "paid": 11000000.0,
+          "balance": 0.0
+        },
+        {
+          "year": 16,
+          "mid_year_cash": 0.0,
+          "year_end_cash": 1000000.0,
+          "paid": 1000000.0,
+          "balance": 0.0
+        },
+        {
+          "year": 17,
+          "mid_year_cash": 0.0,
+          "year_end_cash": 1000000.0,
+          "paid": 1000000.0,
+          "balance": 0.0
+        },
+        {
+          "year": 18,
+          "mid_year_cash": 0.0,
+          "year_end_cash": 1000000.0,
+          "paid": 1000000.0,
+          "balance": 0.0
+        },
+        {
+          "year": 19,
+          "mid_year_cash": 0.0,
+          "year_end_cash": 1000000.0,
+          "paid": 1000000.0,
+          "balance": 0.0
+        },
+        {
+          "year": 20,
+          "mid_year_cash": 0.0,
+          "year_end_cash": 1000000.0,
+          "paid": 1000000.0,
+          "balance": 0.0
+        }
+      ]
+    },
+    "coupon": {
+      "cost": 16468938.2423,
+      "premium_over_pv": 124215.1382,
+      "premium_pct": 0.00759971,
+      "bonds_held": 20,
+      "units": {
+        "par_1y": 1019.1829,
+        "par_2y": 1068.3075,
+        "par_3y": 1121.5092,
+        "par_4y": 1177.5847,
+        "par_5y": 1236.6798,
+        "par_6y": 1299.0085,
+        "par_7y": 1364.9723,
+        "par_8y": 1434.8588,
+        "par_9y": 1508.7717,
+        "par_10y": 1586.9166,
+        "par_11y": 1669.595,
+        "par_12y": 1757.2285,
+        "par_13y": 1850.2876,
+        "par_14y": 1949.2431,
+        "par_15y": 102054.558,
+        "par_16y": 7623.8162,
+        "par_17y": 8043.7392,
+        "par_18y": 8490.3821,
+        "par_19y": 8964.8371,
+        "par_20y": 9467.9038
+      },
+      "peak_cash": 449040.8561,
+      "surplus_change": {
+        "parallel_up_200bp": 23460.9599,
+        "parallel_down_200bp": -32645.4314,
+        "steepener_2s30s": 1368.723,
+        "flattener_2s30s": -2270.2789,
+        "hist_2022_to_max_inversion": 20331.0508,
+        "hist_2022_to_2023_ye": 22044.2119
+      },
+      "largest_surplus_change": -32645.4314,
+      "min_surplus_after_shock": 91569.7068,
+      "annual": [
+        {
+          "year": 1,
+          "mid_year_cash": 449040.8561,
+          "year_end_cash": 550959.1439,
+          "paid": 1000000.0,
+          "balance": 0.0
+        },
+        {
+          "year": 2,
+          "mid_year_cash": 446584.6254,
+          "year_end_cash": 553415.3746,
+          "paid": 1000000.0,
+          "balance": 0.0
+        },
+        {
+          "year": 3,
+          "mid_year_cash": 443924.5397,
+          "year_end_cash": 556075.4603,
+          "paid": 1000000.0,
+          "balance": 0.0
+        },
+        {
+          "year": 4,
+          "mid_year_cash": 441120.7667,
+          "year_end_cash": 558879.2333,
+          "paid": 1000000.0,
+          "balance": 0.0
+        },
+        {
+          "year": 5,
+          "mid_year_cash": 438166.0105,
+          "year_end_cash": 561833.9895,
+          "paid": 1000000.0,
+          "balance": 0.0
+        },
+        {
+          "year": 6,
+          "mid_year_cash": 435049.5774,
+          "year_end_cash": 564950.4226,
+          "paid": 1000000.0,
+          "balance": 0.0
+        },
+        {
+          "year": 7,
+          "mid_year_cash": 431751.3866,
+          "year_end_cash": 568248.6134,
+          "paid": 1000000.0,
+          "balance": 0.0
+        },
+        {
+          "year": 8,
+          "mid_year_cash": 428257.0576,
+          "year_end_cash": 571742.9424,
+          "paid": 1000000.0,
+          "balance": 0.0
+        },
+        {
+          "year": 9,
+          "mid_year_cash": 424561.416,
+          "year_end_cash": 575438.584,
+          "paid": 1000000.0,
+          "balance": 0.0
+        },
+        {
+          "year": 10,
+          "mid_year_cash": 420654.1677,
+          "year_end_cash": 579345.8323,
+          "paid": 1000000.0,
+          "balance": 0.0
+        },
+        {
+          "year": 11,
+          "mid_year_cash": 416520.2498,
+          "year_end_cash": 583479.7502,
+          "paid": 1000000.0,
+          "balance": 0.0
+        },
+        {
+          "year": 12,
+          "mid_year_cash": 412138.5768,
+          "year_end_cash": 587861.4232,
+          "paid": 1000000.0,
+          "balance": 0.0
+        },
+        {
+          "year": 13,
+          "mid_year_cash": 407485.6209,
+          "year_end_cash": 592514.3791,
+          "paid": 1000000.0,
+          "balance": 0.0
+        },
+        {
+          "year": 14,
+          "mid_year_cash": 402537.8461,
+          "year_end_cash": 597462.1539,
+          "paid": 1000000.0,
+          "balance": 0.0
+        },
+        {
+          "year": 15,
+          "mid_year_cash": 397272.0993,
+          "year_end_cash": 10602727.9007,
+          "paid": 11000000.0,
+          "balance": 0.0
+        },
+        {
+          "year": 16,
+          "mid_year_cash": 118809.1915,
+          "year_end_cash": 881190.8085,
+          "paid": 1000000.0,
+          "balance": 0.0
+        },
+        {
+          "year": 17,
+          "mid_year_cash": 97813.0415,
+          "year_end_cash": 902186.9585,
+          "paid": 1000000.0,
+          "balance": 0.0
+        },
+        {
+          "year": 18,
+          "mid_year_cash": 75480.8963,
+          "year_end_cash": 924519.1037,
+          "paid": 1000000.0,
+          "balance": 0.0
+        },
+        {
+          "year": 19,
+          "mid_year_cash": 51758.1433,
+          "year_end_cash": 948241.8567,
+          "paid": 1000000.0,
+          "balance": 1e-08
+        },
+        {
+          "year": 20,
+          "mid_year_cash": 26604.8097,
+          "year_end_cash": 973395.1903,
+          "paid": 1000000.0,
+          "balance": 1e-08
+        }
+      ]
+    }
+  },
   "scenario_snapshots": {
     "2022-01-03": {
       "date": "2022-01-03",

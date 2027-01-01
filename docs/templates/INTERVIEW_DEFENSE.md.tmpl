@@ -86,6 +86,22 @@ It passes through every observed yield and does not overshoot between them, unli
 cubic spline. A parametric fit such as Nelson-Siegel-Svensson would smooth more and reprice the
 inputs only approximately.
 
+**15. Immunization or cash-flow matching?**
+Matching pays every liability from bond cash, so it needs no rebalancing and no assumption about
+how the curve moves, but it needs a bond for every date. Here the zero-coupon match costs
+{{DED_ZERO_COST}}, the liability's present value, and the coupon-bond match costs
+{{DED_CPN_PREMIUM}} more. Immunization can use fewer bonds but only holds for the moves it was
+built for.
+
+**16. Build the coupon-bond match by hand.**
+Start with the last year: hold enough of the longest bond that its final coupon and principal
+cover that payment. Move back one year, subtract the coupons already arriving from longer bonds,
+and cover the rest with that year's bond. Repeat to year 1.
+
+**17. Why does the coupon match cost more than the present value?**
+Half-year coupons wait six months at zero interest. The extra cost equals the sum of each
+balance times the fall in the discount factor to the next date.
+
 ## Formulas
 
 - Bootstrap: DF(0.5) = 1 / (1 + y/2); DF_n = (1 - c_n/2 * sum of DF_i for i < n) / (1 + c_n/2).
@@ -96,3 +112,4 @@ inputs only approximately.
 - Effective duration = (P(-h) - P(+h)) / (2 * P * h). Effective convexity =
   (P(+h) + P(-h) - 2P) / (P * h^2), with h = 1 bp.
 - Redington: PV_A = PV_L, D_A = D_L, C_A > C_L.
+- Dedication: minimize sum x_j P_j subject to cumulative bond cash >= cumulative payments.

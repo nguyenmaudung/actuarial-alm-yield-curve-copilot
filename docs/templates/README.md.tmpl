@@ -56,6 +56,24 @@ can still lose money when the curve changes shape. Matching key rate durations r
 |---|---|---|---|
 {{STRESS_TABLE_ROWS}}
 
+## Immunize, or match the cash flows?
+
+Cash-flow matching (dedication) buys a bond for every payment date and lets the cash pay the
+liability. A linear program finds the cheapest such set.
+
+| | One zero-coupon bond per year | One coupon bond per year |
+|---|---|---|
+| Cost today | {{DED_ZERO_COST}} | {{DED_CPN_COST}} |
+| Above the liability's present value | {{DED_ZERO_PREMIUM}} | {{DED_CPN_PREMIUM}} ({{DED_CPN_PREMIUM_PCT}}) |
+| Largest surplus change in the six stresses | {{DED_ZERO_WORST}} | {{DED_CPN_WORST}} |
+
+Neither needs rebalancing or a view on rates. With coupon bonds, mid-year coupons wait six
+months at zero interest (up to {{DED_CPN_PEAK_CASH}}), and the extra cost is exactly the
+interest that cash does not earn. The match equals the Exam FM method of working back from the
+longest bond.
+
+![Cash-flow matching](reports/figures/cashflow_match.png)
+
 ## Run it
 
 ```

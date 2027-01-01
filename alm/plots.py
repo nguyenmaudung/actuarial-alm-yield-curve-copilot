@@ -203,12 +203,39 @@ def plot_stress_surplus(metrics: dict[str, Any], out_path: Path) -> Path:
     return out_path
 
 
+def plot_cashflow_match(metrics: dict[str, Any], out_path: Path) -> Path:
+    """Coupon-bond cash-flow match: when the bond cash arrives against when it is paid."""
+    annual = metrics["dedication"]["coupon"]["annual"]
+    years = np.array([row["year"] for row in annual], dtype=float)
+    mid = np.array([row["mid_year_cash"] for row in annual]) / 1e6
+    end = np.array([row["year_end_cash"] for row in annual]) / 1e6
+
+    fig = Figure(figsize=(10.5, 5.0), dpi=DPI)
+    FigureCanvasAgg(fig)
+    ax = fig.add_subplot(1, 1, 1)
+    ax.bar(years, mid, 0.6, label="Bond cash at mid-year (waits 6 months)", color="#d95f02")
+    ax.bar(years, end, 0.6, bottom=mid, label="Bond cash at year end", color="#1f77b4")
+    ax.plot(years, [row["paid"] / 1e6 for row in annual], linestyle="none", marker="_",
+            markersize=18, markeredgewidth=2.5, color="black", label="Liability due at year end")
+    ax.set_title(f"Cash-flow matching with coupon bonds ({metrics['valuation_date']})", fontsize=12)
+    ax.set_xlabel("Year", fontsize=10)
+    ax.set_ylabel("$ Millions", fontsize=10)
+    ax.set_xticks(years)
+    ax.grid(True, axis="y", linestyle=":", alpha=0.6)
+    ax.legend(frameon=True, fontsize=9)
+    fig.tight_layout()
+
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    fig.savefig(out_path, dpi=DPI)
+    return out_path
+
+
 def generate_all_figures(
     metrics: dict[str, Any],
     daily_df: pd.DataFrame,
     figures_dir: Path = FIGURES_DIR,
 ) -> dict[str, Path]:
-    """Generate all four static PNG figures and return their file paths."""
+    """Generate the static PNG figures and return their file paths."""
     return {
         "par_spot_forward": plot_par_spot_forward(metrics, figures_dir / "par_spot_forward.png"),
         "curve_history": plot_curve_history(
@@ -216,4 +243,5 @@ def generate_all_figures(
         ),
         "krd_profile": plot_krd_bars(metrics, figures_dir / "krd_profile.png"),
         "stress_surplus": plot_stress_surplus(metrics, figures_dir / "stress_surplus.png"),
+        "cashflow_match": plot_cashflow_match(metrics, figures_dir / "cashflow_match.png"),
     }

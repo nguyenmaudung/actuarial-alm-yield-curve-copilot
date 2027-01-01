@@ -35,8 +35,10 @@ from alm.data import (
     par_vector,
     write_par_dataset,
 )
+from alm.dedication import analyse_dedication
 from alm.immunize import (
     PortfolioSolution,
+    build_stress_scenarios,
     flat_surplus_under_shift,
     run_immunization_suite,
 )
@@ -49,6 +51,17 @@ def _round_float(val: float, digits: int = 8) -> float:
     """Round float deterministically while avoiding signed negative zero."""
     rounded = round(float(val), digits)
     return 0.0 if rounded == 0.0 else rounded
+
+
+def _round_nested(value: Any, digits: int = 4) -> Any:
+    """Round every float inside nested dicts and lists."""
+    if isinstance(value, dict):
+        return {k: _round_nested(v, digits) for k, v in value.items()}
+    if isinstance(value, list):
+        return [_round_nested(v, digits) for v in value]
+    if isinstance(value, float):
+        return _round_float(value, 8 if abs(value) < 1.0 else digits)
+    return value
 
 
 def _curve_snapshot_dict(date_str: str, curve: BootstrappedCurve) -> dict[str, Any]:
@@ -258,6 +271,9 @@ def build_alm_metrics(frame: pd.DataFrame) -> dict[str, Any]:
         for d in sorted(snapshot_dates)
     }
 
+    scenarios, _ = build_stress_scenarios(frame=complete)
+    dedication = analyse_dedication(latest_curve, liab_sched, scenarios)
+
     krd_sum = float(sum(liab_curve.krd.values()))
     return {
         "seed": SEED,
@@ -305,6 +321,7 @@ def build_alm_metrics(frame: pd.DataFrame) -> dict[str, Any]:
         "assets": assets_json,
         "portfolios": port_json,
         "stress_tests": stress_json,
+        "dedication": _round_nested(dedication),
         "scenario_snapshots": snapshots,
     }
 
@@ -353,6 +370,9 @@ def build_template_context(
     if data_quality and "missing_values_by_column" in data_quality:
         dq_4m = str(data_quality["missing_values_by_column"].get("4M", "N/A"))
         dq_15m = str(data_quality["missing_values_by_column"].get("1.5M", "N/A"))
+
+    zero_match = metrics["dedication"]["zero"]
+    coupon_match = metrics["dedication"]["coupon"]
 
     par_by_t = curve["par_by_tenor"]
     assets_by_name = {a["name"]: a for a in metrics["assets"]}
@@ -446,6 +466,16 @@ def build_template_context(
         "STRESS_HIST_23_CURVE": _s_chg("hist_2022_to_2023_ye", "curve_matched"),
         "STRESS_HIST_23_UNIMM": _s_chg("hist_2022_to_2023_ye", "unimmunized"),
         "STRESS_TABLE_ROWS": "\n".join(stress_rows),
+        "DED_BONDS": str(coupon_match["bonds_held"]),
+        "DED_ZERO_COST": _fmt_dollars(float(zero_match["cost"])),
+        "DED_CPN_COST": _fmt_dollars(float(coupon_match["cost"])),
+        "DED_ZERO_PREMIUM": _fmt_dollars(round(float(zero_match["premium_over_pv"]), 2)),
+        "DED_CPN_PREMIUM": _fmt_dollars(float(coupon_match["premium_over_pv"])),
+        "DED_CPN_PREMIUM_PCT": f"{float(coupon_match['premium_pct']) * 100.0:.2f}%",
+        "DED_ZERO_WORST": _fmt_millions(round(float(zero_match["largest_surplus_change"]), 2)),
+        "DED_CPN_WORST": _fmt_millions(float(coupon_match["largest_surplus_change"])),
+        "DED_CPN_PEAK_CASH": _fmt_dollars(float(coupon_match["peak_cash"])),
+        "DED_CPN_MIN_SURPLUS": _fmt_dollars(float(coupon_match["min_surplus_after_shock"])),
         "MISSING_4M_COUNT": dq_4m,
         "MISSING_15M_COUNT": dq_15m,
     }

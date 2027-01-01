@@ -6,7 +6,7 @@
 |---|---|
 | Anthropic Claude through the Antigravity CLI | First draft of the configuration and data loading modules. |
 | Google Gemini through the Antigravity CLI | First draft of the curve, risk, immunization, retrieval and charting code, the app, the tests and the reference summaries. The run ended at a usage limit before the documents were written. |
-| Anthropic Claude (Claude Code) | Data download, review of the above, the fixes listed below, added tests, and these documents. |
+| Anthropic Claude (Claude Code) | Data download, review of the above, the fixes listed below, added tests, and these documents. Later added the cash-flow matching module, its figure, app section and tests. |
 
 No human has reviewed the code line by line and no credentialed actuary has reviewed the results.
 

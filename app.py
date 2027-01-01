@@ -340,6 +340,63 @@ def _render_custom_shock(metrics: dict[str, Any], metrics_path: Path) -> None:
         )
 
 
+def _render_dedication(metrics: dict[str, Any]) -> None:
+    """Cash-flow matching next to immunization: cost, cash carried and stress behaviour."""
+    match = metrics.get("dedication")
+    if not match:
+        return
+    zero, coupon = match["zero"], match["coupon"]
+    st.subheader("Cash-flow matching (dedication)")
+    columns = st.columns(4)
+    columns[0].metric("Zero-coupon set: cost", _dollars(zero["cost"]))
+    columns[1].metric("Coupon-bond set: cost", _dollars(coupon["cost"]))
+    columns[2].metric("Extra cost of coupon bonds", _dollars(coupon["premium_over_pv"]))
+    columns[3].metric(
+        "Largest surplus change in the stresses", _millions(coupon["largest_surplus_change"])
+    )
+
+    years = [row["year"] for row in coupon["annual"]]
+    figure = go.Figure()
+    for column, name, color in (
+        ("mid_year_cash", "Bond cash at mid-year (waits 6 months)", "#d95f02"),
+        ("year_end_cash", "Bond cash at year end", "#1f77b4"),
+    ):
+        figure.add_trace(
+            go.Bar(
+                x=years,
+                y=[row[column] / 1e6 for row in coupon["annual"]],
+                name=name,
+                marker_color=color,
+            )
+        )
+    figure.add_trace(
+        go.Scatter(
+            x=years,
+            y=[row["paid"] / 1e6 for row in coupon["annual"]],
+            name="Liability due at year end",
+            mode="markers",
+            marker={"symbol": "line-ew-open", "size": 16, "color": "#000000"},
+        )
+    )
+    figure.update_layout(
+        barmode="stack",
+        title="Coupon-bond match, year by year ($ Millions)",
+        xaxis_title="Year",
+        yaxis_title="$ Millions",
+        height=380,
+        margin={"l": 40, "r": 20, "t": 50, "b": 40},
+    )
+    st.plotly_chart(figure)
+    st.caption(
+        _no_latex(
+            f"Both sets use {coupon['bonds_held']} bonds, one for each payment year, and never "
+            "need rebalancing. Mid-year coupons wait at zero interest; the extra cost is the "
+            "interest that cash does not earn. Immunization can use fewer bonds but must be "
+            "rebalanced and depends on how the curve moves."
+        )
+    )
+
+
 def _render_immunization_and_stress_tab(metrics: dict[str, Any], metrics_path: Path) -> None:
     """Tab 2: Classical Redington vs. Curve/KRD immunization, KRD bars, and stress tests."""
     ports = metrics["portfolios"]
@@ -495,6 +552,7 @@ def _render_immunization_and_stress_tab(metrics: dict[str, Any], metrics_path: P
     st.dataframe(pd.DataFrame(stress_rows), hide_index=True)
 
     _render_custom_shock(metrics, metrics_path)
+    _render_dedication(metrics)
 
 
 def _render_governed_copilot_tab(

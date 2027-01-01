@@ -61,6 +61,24 @@ can still lose money when the curve changes shape. Matching key rate durations r
 | Historical 2022-01-03 to 2023-07-03 (max 2s10s inv.) | +$0.205M | -$0.003M | +$1.179M |
 | Historical 2022-01-03 to 2023-12-29 (2023 year-end) | +$0.229M | -$0.009M | +$1.503M |
 
+## Immunize, or match the cash flows?
+
+Cash-flow matching (dedication) buys a bond for every payment date and lets the cash pay the
+liability. A linear program finds the cheapest such set.
+
+| | One zero-coupon bond per year | One coupon bond per year |
+|---|---|---|
+| Cost today | $16,344,723.10 | $16,468,938.24 |
+| Above the liability's present value | $0.00 | $124,215.14 (0.76%) |
+| Largest surplus change in the six stresses | +$0.000M | -$0.033M |
+
+Neither needs rebalancing or a view on rates. With coupon bonds, mid-year coupons wait six
+months at zero interest (up to $449,040.86), and the extra cost is exactly the
+interest that cash does not earn. The match equals the Exam FM method of working back from the
+longest bond.
+
+![Cash-flow matching](reports/figures/cashflow_match.png)
+
 ## Run it
 
 ```
