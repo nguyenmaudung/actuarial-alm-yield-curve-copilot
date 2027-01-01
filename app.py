@@ -43,16 +43,17 @@ def _artifact_path(env_var: str, default_path: Path) -> Path:
     return Path(override) if override else default_path
 
 
-@st.cache_data(show_spinner=False)
 def _load_json(path_str: str) -> dict[str, Any] | None:
-    """Load a precomputed JSON artifact if present."""
+    """Load a precomputed JSON artifact if present.
+
+    Not cached: a redeploy that keeps the process alive would otherwise show old numbers.
+    """
     path = Path(path_str)
     if not path.exists():
         return None
     return dict(json.loads(path.read_text(encoding="utf-8")))
 
 
-@st.cache_data(show_spinner=False)
 def _load_daily_csv(path_str: str) -> pd.DataFrame | None:
     """Load precomputed daily Treasury curve summary CSV if present."""
     path = Path(path_str)
@@ -82,7 +83,6 @@ def _dollars(value: float) -> str:
     return f"{'-' if value < 0 else ''}${abs(value):,.0f}"
 
 
-@st.cache_data(show_spinner=False)
 def _custom_shock(metrics_path_str: str, parallel_bp: int, twist_bp: int) -> dict[str, Any]:
     """Revalue the saved holdings after shifting the latest par curve."""
     metrics = _load_json(metrics_path_str)
