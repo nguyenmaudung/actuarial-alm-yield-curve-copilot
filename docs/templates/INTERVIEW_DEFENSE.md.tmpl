@@ -1,0 +1,98 @@
+# Interview defense
+
+Figures are for {{VALUATION_DATE}} and are filled in from `reports/alm_metrics.json`.
+
+## 30-second pitch
+
+I built a small asset-liability study on real Treasury data. It bootstraps {{N_DATES}} daily curves,
+measures a {{LIAB_PV}} liability with effective duration {{LIAB_EFF_DUR}}, and immunizes it two ways.
+The classical Redington portfolio passes all three textbook conditions and still moves
+{{STRESS_STEEP_CLASS}} in a steepener; matching key rate durations cuts that to
+{{STRESS_STEEP_CURVE}}. The code was built with AI assistants, and every number comes from tested
+Python.
+
+## Questions and answers
+
+**1. Why bootstrap at all? Why not discount at the par yields?**
+A par yield is the coupon rate that prices a coupon bond at 100, so it blends discount rates across
+all earlier dates. Valuing a single future cash flow needs the zero-coupon (spot) rate for its date.
+
+**2. How do you know the bootstrap is right?**
+Every par bond built from the curve must reprice to 100. The largest error over {{N_DATES}} dates is
+{{MAX_REPRICE_ERR}}. A flat par curve must give equal flat spot and forward rates, and all discount
+factors stayed positive: {{DF_POSITIVE_ALL}}. The smallest was {{MIN_DF}}.
+
+**3. Macaulay, modified and effective duration: what is the difference?**
+For this liability they are {{LIAB_MAC_DUR}}, {{LIAB_MOD_DUR}} and {{LIAB_EFF_DUR}}. Macaulay is the
+present-value-weighted average time. Modified divides it by 1 + y/2 and measures sensitivity to its
+own flat yield. Effective duration bumps the whole par curve by 1 bp, re-bootstraps and reprices, so
+it reflects how spot rates at each maturity actually respond.
+
+**4. State Redington's conditions. Do they guarantee there is no loss?**
+Present values equal, durations equal, asset convexity greater than liability convexity. They
+guarantee a non-negative surplus only for small parallel shifts of a flat curve. Here the classical
+portfolio has {{CLASS_CONV_RATIO}} the liability's convexity and earns {{CLASS_S_PLUS}} for +1 bp and
+{{CLASS_S_MINUS}} for -1 bp, yet changes {{STRESS_STEEP_CLASS}} in a steepener.
+
+**5. Why does the classical portfolio start with a deficit?**
+It matches present value at one flat yield ({{LIAB_IRR_PCT}}). Assets and liability have different
+cash flow timing, so valuing each on the real curve gives a gap of {{CLASS_CURVE_SURPLUS}}. A
+flat-yield match is not a market-value match.
+
+**6. What do key rate durations add?**
+They split duration by curve segment. The liability's are {{LIAB_KRD_2Y}}, {{LIAB_KRD_5Y}},
+{{LIAB_KRD_10Y}} and {{LIAB_KRD_30Y}} at 2, 5, 10 and 30 years. The classical portfolio carries
+{{CLASS_KRD_30Y}} at 30 years, which is why a steepener hurts it although its total duration matches.
+
+**7. Why do the key rate durations add up to effective duration?**
+The bump weights at each maturity sum to one, so the four bumps together are one parallel bump. The
+difference here is {{LIAB_KRD_DIFF}}.
+
+**8. Why can a zero-coupon bond have a negative key rate duration?**
+These are par-curve bumps. Raise short par yields and hold the 30-year par yield fixed, and the
+30-year spot rate must fall, so the long zero gains. The 30-year zero has {{ZERO30_KRD_2Y}} at 2 years
+and {{ZERO30_KRD_10Y}} at 10 years.
+
+**9. Why is the KRD-matched portfolio not an exact match?**
+Holdings cannot be negative. The smallest total absolute mismatch that a linear program finds for
+these instruments is {{CURVE_MIN_L1}}. The final weights ({{CURVE_WEIGHTS}}) have a root-sum-square
+mismatch of {{CURVE_KRD_L2}}, against {{CLASS_KRD_L2}} for the classical portfolio.
+
+**10. Why does the un-immunized portfolio gain in the historical scenarios?**
+Rates rose ({{HIST_INV_SHIFT_2Y}} at 2 years and {{HIST_INV_SHIFT_10Y}} at 10 years up to
+{{MOST_INV_DATE}}). Its duration, {{UNIMM_EFF_DUR}}, is far below the liability's, so the liability
+fell by more than the assets. The same mismatch costs {{STRESS_PAR_DN_UNIMM}}
+({{STRESS_PAR_DN_UNIMM_PCT}} of the liability) when rates fall 200 bp. That is a bet, not a hedge.
+
+**11. How do you stop a language model from inventing numbers?**
+It never calculates. The engine writes a locked payload, and a reply is rejected if it contains a
+number that is not in that payload or a cited passage. Each query is logged with a hash of the
+payload. The check does not catch a correct number attached to the wrong quantity or a flipped sign,
+which is why template mode is the default.
+
+**12. What would change for a real insurer?**
+Liability cash flows that respond to rates (lapses and options), mortality, credit assets with
+spreads, transaction costs, rebalancing through time, stochastic scenarios, and the reporting basis
+that applies.
+
+**13. How do ASOP 23, 41 and 56 show up?**
+ASOP 23: the data quality report records coverage and blank tenors. ASOP 56: intended purpose, tests
+(repricing, known answers, reproducibility) and limitations are written down. ASOP 41: the valuation
+date, reliance on Treasury data and on AI tools, and the constraints on use are disclosed. No
+actuary signs this work.
+
+**14. Why PCHIP?**
+It passes through every observed yield and does not overshoot between them, unlike an unconstrained
+cubic spline. A parametric fit such as Nelson-Siegel-Svensson would smooth more and reprice the
+inputs only approximately.
+
+## Formulas
+
+- Bootstrap: DF(0.5) = 1 / (1 + y/2); DF_n = (1 - c_n/2 * sum of DF_i for i < n) / (1 + c_n/2).
+- Spot (bond-equivalent): z_t = 2 * (DF_t^(-1/(2t)) - 1). Forward: f_n = 2 * (DF_{n-1}/DF_n - 1).
+- Price at flat yield y: P = sum CF_t * v^(2t), with v = 1 / (1 + y/2).
+- Macaulay duration = sum t * CF_t * v^(2t) / P. Modified = Macaulay / (1 + y/2).
+- Convexity = sum t * (t + 0.5) * CF_t * v^(2t) / (P * (1 + y/2)^2).
+- Effective duration = (P(-h) - P(+h)) / (2 * P * h). Effective convexity =
+  (P(+h) + P(-h) - 2P) / (P * h^2), with h = 1 bp.
+- Redington: PV_A = PV_L, D_A = D_L, C_A > C_L.

@@ -1,0 +1,116 @@
+"""Smoke tests for app.py using streamlit.testing.v1.AppTest across all three tabs."""
+
+import json
+import os
+import re
+from pathlib import Path
+
+import pandas as pd
+import pytest
+from streamlit.testing.v1 import AppTest
+
+from alm.config import CURVE_LABELS, DAILY_CSV, METRICS_JSON, ROOT
+from alm.pipeline import build_alm_metrics, build_daily_curve_table, write_json_deterministic
+
+
+def _prepare_artifacts(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Use committed artifacts if present; otherwise build tiny synthetic precomputed artifacts."""
+    monkeypatch.setenv("ALM_AUDIT_LOG_PATH", str(tmp_path / "prompt_audit_log.jsonl"))
+    if METRICS_JSON.exists() and DAILY_CSV.exists():
+        return
+
+    rows = [
+        ("2022-01-03", [0.0022, 0.0040, 0.0078, 0.0104, 0.0137, 0.0155, 0.0163, 0.0205, 0.0201]),
+        ("2023-07-03", [0.0553, 0.0543, 0.0494, 0.0456, 0.0419, 0.0403, 0.0386, 0.0408, 0.0387]),
+        ("2023-12-29", [0.0526, 0.0479, 0.0423, 0.0401, 0.0384, 0.0388, 0.0388, 0.0420, 0.0403]),
+        ("2026-12-31", [0.0466, 0.0482, 0.0498, 0.0500, 0.0504, 0.0512, 0.0521, 0.0562, 0.0559]),
+    ]
+    records = []
+    for date_str, vals in rows:
+        rec = {"date": pd.Timestamp(date_str)}
+        for lbl, v in zip(CURVE_LABELS, vals, strict=True):
+            rec[lbl] = v
+        records.append(rec)
+    frame = pd.DataFrame(records)
+
+    metrics = build_alm_metrics(frame)
+    daily_df = build_daily_curve_table(frame)
+    dq = {
+        "source": "Synthetic unit test fixture",
+        "rows_merged": len(frame),
+        "duplicate_dates_removed": 0,
+        "first_date": "2022-01-03",
+        "last_date": "2026-12-31",
+        "missing_values_by_column": {"4M": 0, "1.5M": 0},
+        "dates_missing_curve_tenors": [],
+    }
+
+    metrics_path = tmp_path / "alm_metrics.json"
+    daily_path = tmp_path / "daily_curve_metrics.csv"
+    dq_path = tmp_path / "data_quality.json"
+    write_json_deterministic(metrics, metrics_path)
+    daily_df.to_csv(daily_path, index=False, lineterminator="\n")
+    write_json_deterministic(dq, dq_path)
+
+    monkeypatch.setenv("ALM_METRICS_PATH", str(metrics_path))
+    monkeypatch.setenv("ALM_DAILY_CSV_PATH", str(daily_path))
+    monkeypatch.setenv("ALM_DATA_QUALITY_PATH", str(dq_path))
+
+
+def test_app_renders_all_three_tabs_without_exception(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """AppTest loads app.py, renders all 3 tabs, and runs a governed copilot query cleanly."""
+    _prepare_artifacts(tmp_path, monkeypatch)
+
+    at = AppTest.from_file(str(ROOT / "app.py"), default_timeout=30)
+    at.run()
+
+    assert not at.exception, f"App raised exception on load: {at.exception}"
+    assert len(at.tabs) == 3
+    labels = [tab.label for tab in at.tabs]
+    assert "Curve & Risk" in labels
+    assert "Immunization & Stress" in labels
+    assert "Governed Copilot" in labels
+
+    # Exercise the Governed Copilot tab query workflow in deterministic template mode.
+    at.text_input(key="copilot_query").set_value(
+        "How does ASOP 56 relate to Redington immunization stress tests?"
+    )
+    at.button(key="copilot_submit").click().run()
+    assert not at.exception, f"App raised exception on copilot submit: {at.exception}"
+
+    # Dollar amounts must be escaped, otherwise Streamlit typesets them as LaTeX.
+    answer = next(m.value for m in at.markdown if "Governed ALM Copilot Response" in m.value)
+    assert "\\$" in answer
+    assert not re.search(r"(?<!\\)\$", answer)
+
+
+def test_custom_shock_panel_agrees_with_the_precomputed_stress_test(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A +200 bp slider shock must show the same figures as the saved parallel stress test."""
+    _prepare_artifacts(tmp_path, monkeypatch)
+    metrics_path = Path(os.environ.get("ALM_METRICS_PATH", METRICS_JSON))
+    saved = json.loads(metrics_path.read_text(encoding="utf-8"))
+    expected = next(
+        s for s in saved["stress_tests"] if s["scenario_id"] == "parallel_up_200bp"
+    )
+
+    at = AppTest.from_file(str(ROOT / "app.py"), default_timeout=30)
+    at.run()
+    at.slider(key="shock_parallel").set_value(200)
+    at.slider(key="shock_twist").set_value(0)
+    at.run()
+
+    assert not at.exception, f"App raised exception on custom shock: {at.exception}"
+    shown = {metric.label: metric.value for metric in at.metric}
+    change = expected["liability_pv_change"]
+    assert shown["Liability PV change"] == f"{'-' if change < 0 else '+'}${abs(change) / 1e6:,.3f}M"
+    for key, portfolio in saved["portfolios"].items():
+        value = expected["portfolios"][key]["surplus_change"]
+        assert shown[f"Surplus change: {portfolio['label']}"] == (
+            f"{'-' if value < 0 else '+'}${abs(value) / 1e6:,.3f}M"
+        )

@@ -1,0 +1,33 @@
+{
+  "source": "U.S. Department of the Treasury, Daily Treasury Par Yield Curve Rates",
+  "rows_per_file": {
+    "par_yield_2022.csv": 249,
+    "par_yield_2023.csv": 250,
+    "par_yield_2024.csv": 250,
+    "par_yield_2025.csv": 249,
+    "par_yield_2026.csv": 250
+  },
+  "rows_merged": 1248,
+  "duplicate_dates_removed": 0,
+  "first_date": "2022-01-03",
+  "last_date": "2026-12-31",
+  "missing_values_by_column": {
+    "1M": 0,
+    "1.5M": 780,
+    "2M": 0,
+    "3M": 0,
+    "4M": 199,
+    "6M": 0,
+    "1Y": 0,
+    "2Y": 0,
+    "3Y": 0,
+    "5Y": 0,
+    "7Y": 0,
+    "10Y": 0,
+    "20Y": 0,
+    "30Y": 0
+  },
+  "dates_missing_curve_tenors": [],
+  "min_yield_curve_tenors": 0.0022,
+  "max_yield_curve_tenors": 0.0571
+}

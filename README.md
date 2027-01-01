@@ -1,0 +1,107 @@
+# Actuarial ALM: Treasury Yield Curve, Immunization and a Governed Copilot
+
+Turns official U.S. Treasury par yields into spot and forward curves, measures a long-dated
+liability's interest rate risk, immunizes it two ways, stress tests the result, and answers
+questions with numbers that can only come from the tested engine.
+
+[![CI](https://github.com/nguyenmaudung/actuarial-alm-yield-curve-copilot/actions/workflows/ci.yml/badge.svg)](https://github.com/nguyenmaudung/actuarial-alm-yield-curve-copilot/actions/workflows/ci.yml)
+
+Live demo: https://nguyenmaudung.github.io/actuarial-alm-yield-curve-copilot/ (Python runs in your
+browser, so the first visit can take a minute; the optional LLM mode needs a local run).
+
+## Headline results (valuation date 2026-12-31)
+
+| Measure | Value |
+|---|---|
+| Curve dates bootstrapped (2022-01-03 to 2026-12-31) | 1,248 |
+| Largest par-bond repricing error, all dates (per 100 face) | 7.11e-14 |
+| Liability present value on the bootstrapped curve | $16,344,723.10 |
+| Effective duration / sum of key rate durations | 10.2892 yr / 10.2892 yr |
+| Surplus change, -200 bp: un-immunized (5Y par bond) | -$2.365M |
+| Surplus change, -200 bp: KRD-matched portfolio | +$0.008M |
+| Surplus change, 2s30s steepener: classical Redington | -$0.511M |
+| Surplus change, 2s30s steepener: KRD-matched portfolio | -$0.040M |
+
+The point of the last two rows: a portfolio that satisfies all three classical Redington conditions
+can still lose money when the curve changes shape. Matching key rate durations removes most of that.
+
+![Par, spot and forward curves](reports/figures/par_spot_forward.png)
+
+![Surplus change under stress](reports/figures/stress_surplus.png)
+
+![Treasury par yields 2022-2026 and the 2s10s spread](reports/figures/curve_history_2022_2026.png)
+
+## What it does
+
+1. **Bootstrapping.** Treasury constant maturity par yields (semiannual basis) are interpolated
+   with a shape-preserving cubic (PCHIP) to every half year up to 30 years, then solved for discount
+   factors, spot rates and 6-month forwards.
+2. **Risk.** Exam FM flat-yield duration and convexity, effective duration and convexity from 1 bp
+   shifts of the par curve with full re-bootstrapping, and key rate durations at 2, 5, 10 and 30 years.
+3. **Liability.** $1,000,000 a year in years 1-20, plus
+   $10,000,000 in year 15. It is an illustrative schedule, not company data.
+4. **Immunization.** Classical Redington at one flat yield, and a curve-based portfolio that matches
+   present value and effective duration and minimizes the key rate duration mismatch:
+   50.1% 20Y par bond, 36.6% 10Y zero, 12.4% 5Y zero, 0.9% 2Y zero.
+5. **Stress tests.** Parallel shifts, steepener, flattener, and two historical moves that the code
+   finds in the data (the deepest 2s10s inversion was 2023-07-03, -108 bp).
+6. **Governed copilot.** A local BM25 + TF-IDF retriever over short summaries of ASOP 23, 41 and 56,
+   the CAS AI Primer and Redington theory. The default mode needs no API key and writes no free-form
+   prose: it shows the locked numbers and the most relevant passages. An optional LLM mode rejects any
+   reply containing a number that is not in the locked payload or a cited passage.
+
+| Scenario (surplus change) | Classical Redington | KRD-matched | Un-immunized |
+|---|---|---|---|
+| Parallel +200 bp | +$0.182M | +$0.001M | +$1.589M |
+| Parallel -200 bp | +$0.137M | +$0.008M | -$2.365M |
+| Steepener (-50/+50 bp 2s30s) | -$0.511M | -$0.040M | +$0.240M |
+| Flattener (+50/-50 bp 2s30s) | +$0.468M | -$0.038M | -$0.314M |
+| Historical 2022-01-03 to 2023-07-03 (max 2s10s inv.) | +$0.205M | -$0.003M | +$1.179M |
+| Historical 2022-01-03 to 2023-12-29 (2023 year-end) | +$0.229M | -$0.009M | +$1.503M |
+
+## Run it
+
+```
+pip install -r requirements-dev.txt
+streamlit run app.py
+pytest -q
+```
+
+`python -m scripts.run_pipeline` rebuilds every file in `reports/` from the committed
+`data/treasury_par_2022_2026.csv`, or from fresh downloads after `python -m scripts.download_data`.
+
+## Data
+
+U.S. Department of the Treasury,
+[Daily Treasury Par Yield Curve Rates](https://home.treasury.gov/resource-center/data-chart-center/interest-rates),
+2022-01-03 to 2026-12-31. The 4-month rate is blank on 199 dates and the
+1.5-month rate on 780 dates; neither tenor is used. No tenor used by the curve is
+missing on any date.
+
+## Limitations
+
+- The classical portfolio matches present value at a single flat yield. On the bootstrapped curve it
+  starts -$55,858.78 (-0.34% of the liability) from fully funded.
+  Stress figures are changes from each portfolio's own starting point.
+- An exact key rate match is not possible with long-only holdings of these instruments: the smallest
+  achievable total mismatch is 0.3432 yr.
+- The liability's cash flows do not depend on interest rates: no lapses, options or mortality.
+- Assets are hypothetical Treasury-style zeros and par bonds priced off the same curve. No spreads,
+  transaction costs, taxes or rebalancing; immunization is measured at one instant.
+- Constant maturity yields are interpolated from market quotes. A different interpolation would
+  give somewhat different forward rates.
+- The copilot's numeric check tests that a figure exists in the locked payload or a cited passage.
+  It does not test that the figure is attached to the right quantity or has the right sign.
+
+## AI-Assisted Engineering & Actuarial Governance Disclosure (ASOP 56 / 23 / 41)
+
+The first version of the code and of the reference summaries was produced with AI coding assistants
+(Google Gemini, and Anthropic Claude through the Antigravity CLI). Anthropic Claude (Claude Code)
+then reviewed it, fixed defects, added tests and wrote these documents. Every number comes from
+deterministic, tested Python and is written to `reports/*.json`; this page is generated from those
+files. No line-by-line human code review is claimed, and no credentialed actuary has reviewed the
+work. It is a learning project, not a statement of actuarial opinion or investment advice.
+
+ASOP references: ASOP 23 (effective April 30, 2017), ASOP 56 (effective October 1, 2020), and
+ASOP 41 (2010 revision, effective May 1, 2011; a newer revision takes effect July 1, 2027).
+Details: [AI governance log](docs/AI_GOVERNANCE_LOG.md), [interview defense](docs/INTERVIEW_DEFENSE.md).

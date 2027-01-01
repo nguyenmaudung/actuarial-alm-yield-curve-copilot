@@ -1,0 +1,23 @@
+# Virtual environments & caches
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+
+# Raw downloaded data & third-party source texts (do not commit)
+data/raw/
+
+# Runtime copilot audit logs
+logs/
+
+# OS / editor artifacts
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+.claude/
+
+# Built GitHub Pages bundle
+site/
