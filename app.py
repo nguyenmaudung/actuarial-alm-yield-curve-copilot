@@ -538,6 +538,7 @@ def _render_governed_copilot_tab(
         value="How do ASOP 56 and Redington immunization apply to these results?",
         key="copilot_query",
     )
+    st.caption("Questions are recorded in this app's audit log. Do not enter personal data.")
     run_clicked = st.button("Ask Governed Copilot", key="copilot_submit")
 
     if run_clicked and query.strip():

@@ -312,6 +312,17 @@ def api_base_problem(api_base: str) -> str | None:
     return None if address.is_global else "private network addresses are not allowed"
 
 
+class _NoRedirect(urllib_request.HTTPRedirectHandler):
+    """Refuse redirects: a checked public endpoint must not forward the call elsewhere."""
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):  # noqa: ANN001
+        return None
+
+
+def _open_without_redirects(req: urllib_request.Request, timeout: float) -> Any:
+    return urllib_request.build_opener(_NoRedirect).open(req, timeout=timeout)
+
+
 def _call_openai_compatible(
     query: str,
     payload: Mapping[str, Any],
@@ -358,7 +369,7 @@ def _call_openai_compatible(
         },
         method="POST",
     )
-    opener = urllib_request.urlopen if http_opener is None else http_opener
+    opener = _open_without_redirects if http_opener is None else http_opener
     with opener(req, timeout=30) as resp:
         raw_bytes = resp.read()
     parsed = json.loads(raw_bytes.decode("utf-8"))

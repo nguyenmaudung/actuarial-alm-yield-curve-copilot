@@ -2,13 +2,17 @@
 
 import io
 import json
+import threading
+from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 from typing import Any
+from urllib.error import HTTPError
 
 import pytest
 
 from alm.config import KB_DIR
 from alm.rag.copilot import (
+    _call_openai_compatible,
     answer_query,
     find_ungrounded_numbers,
     payload_sha256,
@@ -336,3 +340,43 @@ def test_readonly_audit_log_falls_back_gracefully(
     assert resp.audit_logged_to_disk is False
     assert resp.audit_record["numeric_payload_hash"] == resp.numeric_payload_hash
     assert resp.audit_record["model_mode"] == "template"
+
+
+def test_llm_call_does_not_follow_redirects() -> None:
+    """A public endpoint must not be able to bounce the server's request to another address."""
+    hits: list[str] = []
+
+    class _Handler(BaseHTTPRequestHandler):
+        def do_POST(self) -> None:  # noqa: N802
+            self.rfile.read(int(self.headers.get("Content-Length", 0)))
+            self.send_response(302)
+            self.send_header("Location", "/internal")
+            self.end_headers()
+
+        def do_GET(self) -> None:  # noqa: N802
+            hits.append(self.path)
+            self.send_response(200)
+            self.end_headers()
+            self.wfile.write(b'{"choices": [{"message": {"content": "leaked"}}]}')
+
+        def log_message(self, *args: Any) -> None:
+            pass
+
+    server = HTTPServer(("127.0.0.1", 0), _Handler)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    try:
+        with pytest.raises(HTTPError):
+            _call_openai_compatible(
+                query="q",
+                payload=_sample_payload(),
+                retrieved=[],
+                api_key="sk-test",
+                api_base=f"http://127.0.0.1:{server.server_port}",
+                model="m",
+                temperature=0.0,
+            )
+    finally:
+        server.shutdown()
+        server.server_close()
+
+    assert hits == []
