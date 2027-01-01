@@ -28,7 +28,7 @@ PAGE = """<!doctype html>
 <body>
 <div id="root">
 <p style="font-family: sans-serif; margin: 2rem">
-Loading Python in your browser. The first visit can take a minute.
+Loading Python in your browser. The first visit can take a minute or two.
 </p>
 </div>
 <script type="module">
