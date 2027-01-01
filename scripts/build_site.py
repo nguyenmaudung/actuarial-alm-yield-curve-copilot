@@ -23,6 +23,14 @@ PAGE = """<!doctype html>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Actuarial ALM Yield Curve Copilot</title>
+<meta name="description"
+      content="Treasury curve bootstrapping, immunization and rate stress tests.">
+<meta property="og:title" content="Actuarial ALM Yield Curve Copilot">
+<meta property="og:description"
+      content="Treasury curve bootstrapping, immunization and rate stress tests.">
+<meta property="og:type" content="website">
+<meta property="og:image"
+      content="https://raw.githubusercontent.com/nguyenmaudung/actuarial-alm-yield-curve-copilot/main/reports/figures/stress_surplus.png">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@stlite/browser@{version}/build/stlite.css">
 </head>
 <body>
