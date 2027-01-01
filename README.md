@@ -6,8 +6,10 @@ questions with numbers that can only come from the tested engine.
 
 [![CI](https://github.com/nguyenmaudung/actuarial-alm-yield-curve-copilot/actions/workflows/ci.yml/badge.svg)](https://github.com/nguyenmaudung/actuarial-alm-yield-curve-copilot/actions/workflows/ci.yml)
 
-Live demo: https://nguyenmaudung.github.io/actuarial-alm-yield-curve-copilot/ (Python runs in your
-browser, so the first visit can take a minute or two; if a package download fails, reload. The optional LLM mode needs a local run).
+Live demo: https://nguyenmaudung-treasury-alm.streamlit.app (if it is asleep, press the wake-up
+button). In-browser version: https://nguyenmaudung.github.io/actuarial-alm-yield-curve-copilot/
+(Python runs in your browser, so the first visit can take a minute or two; if a package download
+fails, reload. The optional LLM mode does not work in the in-browser version).
 
 ## Headline results (valuation date 2026-12-31)
 
