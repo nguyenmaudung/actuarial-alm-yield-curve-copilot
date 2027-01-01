@@ -86,6 +86,6 @@ HISTORICAL_YEAR_END = 2023
 
 PORTFOLIO_LABELS: dict[str, str] = {
     "classical": "Classical Redington (flat yield)",
-    "curve_matched": "Curve-based (PV + eff. duration + KRD)",
+    "curve_matched": "KRD-optimized (curve-based)",
     "unimmunized": "Un-immunized (100% 5Y par bond)",
 }

@@ -7,7 +7,7 @@ Figures are for 2026-12-31 and are filled in from `reports/alm_metrics.json`.
 I built a small asset-liability study on real Treasury data. It bootstraps 1,248 daily curves,
 measures a $16,344,723.10 liability with effective duration 10.2892 yr, and immunizes it two ways.
 The classical Redington portfolio passes all three textbook conditions and still moves
--$0.511M in a steepener; matching key rate durations cuts that to
+-$0.511M in a steepener; optimizing the key rate durations cuts that to
 -$0.040M. The code was built with AI assistants, and every number comes from tested
 Python.
 
@@ -53,7 +53,7 @@ These are par-curve bumps. Raise short par yields and hold the 30-year par yield
 30-year spot rate must fall, so the long zero gains. The 30-year zero has -0.405 at 2 years
 and -17.704 at 10 years.
 
-**9. Why is the KRD-matched portfolio not an exact match?**
+**9. Why does the KRD-optimized portfolio still have a key rate mismatch?**
 Holdings cannot be negative. The smallest total absolute mismatch that a linear program finds for
 these instruments is 0.3432 yr. The final weights (50.1% 20Y par bond, 36.6% 10Y zero, 12.4% 5Y zero, 0.9% 2Y zero) have a root-sum-square
 mismatch of 0.2289 yr, against 7.0967 yr for the classical portfolio.
@@ -65,10 +65,11 @@ fell by more than the assets. The same mismatch costs -$2.365M
 (-14.47% of the liability) when rates fall 200 bp. That is a bet, not a hedge.
 
 **11. How do you stop a language model from inventing numbers?**
-It never calculates. The engine writes a locked payload, and a reply is rejected if it contains a
-number that is not in that payload or a cited passage. Each query is logged with a hash of the
-payload. The check does not catch a correct number attached to the wrong quantity or a flipped sign,
-which is why template mode is the default.
+I cannot rule it out, so I screen for it and keep template mode as the default. The engine does the
+calculating and writes a locked payload. A language-model reply is rejected if it contains a number
+that matches no value in that payload or a retrieved passage, and each query is logged with a hash
+of the payload. This is numeric consistency screening, not a guarantee: a real number attached to
+the wrong quantity, scenario or unit, or quoted without its minus sign, can pass.
 
 **12. What would change for a real insurer?**
 Liability cash flows that respond to rates (lapses and options), mortality, credit assets with

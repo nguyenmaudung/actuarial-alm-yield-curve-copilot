@@ -634,7 +634,7 @@
       "curve_basis_surplus": -55858.7825
     },
     "curve_matched": {
-      "label": "Curve-based (PV + eff. duration + KRD)",
+      "label": "KRD-optimized (curve-based)",
       "pv_weights": {
         "zero_2y": 0.00938966,
         "zero_5y": 0.12357188,

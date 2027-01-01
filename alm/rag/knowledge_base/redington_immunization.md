@@ -1,5 +1,5 @@
 ---
-title: Redington Immunization and Key-Rate Duration Matching
+title: Redington Immunization and Key-Rate Duration Optimization
 official_url: https://www.soa.org/education/exam-req/edu-exam-fm-detail/
 version_date: Classical Financial Mathematics Reference (Exam FM)
 ---
@@ -37,7 +37,7 @@ non-parallel twists such as bear flatteners or bull steepeners. In addition, dur
 values drift as time passes and yields move, requiring periodic rebalancing and transaction-cost
 management.
 
-## Curve-Based Effective Duration and Key-Rate Duration Matching
+## Curve-Based Effective Duration and Key-Rate Duration Optimization
 
 Curve-based immunization replaces flat-yield approximations with a bootstrapped discount curve and
 measures risk via small par-curve bumps with full re-bootstrapping. Effective duration and

@@ -15,7 +15,7 @@ BLUE, ORANGE, GREEN, PURPLE, SLATE = COLORS = (
 )
 PORTFOLIOS = {
     "classical": "Redington",
-    "curve_matched": "KRD-matched",
+    "curve_matched": "KRD-optimized",
     "unimmunized": "Un-immunized",
 }
 

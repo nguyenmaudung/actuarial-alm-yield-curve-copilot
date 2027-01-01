@@ -43,7 +43,7 @@ def _sample_payload() -> dict[str, Any]:
                 "krd_mismatch_l2": 1.12,
             },
             "curve_matched": {
-                "label": "Curve-based (PV + eff. duration + KRD)",
+                "label": "KRD-optimized (curve-based)",
                 "pv_rel_error": 2.0e-11,
                 "krd_mismatch_l2": 0.14,
             },
@@ -139,6 +139,10 @@ def test_template_mode_cites_valid_ids_and_introduces_no_ungrounded_numbers(
     ungrounded = find_ungrounded_numbers(resp.answer, payload, resp.retrieved)
     assert ungrounded == [], f"Template answer had ungrounded numbers: {ungrounded}"
 
+    # Stress lines name the portfolio; the saved key "curve_matched" is not reader-facing.
+    assert "Surplus change, KRD-optimized (curve-based):" in resp.answer
+    assert "curve_matched" not in resp.answer
+
     assert resp.numeric_payload_hash == payload_sha256(payload)
     assert resp.audit_logged_to_disk is True
     logged_lines = log_path.read_text(encoding="utf-8").strip().splitlines()
@@ -190,6 +194,13 @@ def test_llm_mode_rejects_hallucinated_numbers_and_falls_back(tmp_path: Path) ->
     assert secret_key not in resp.answer
     assert secret_key not in resp.fallback_reason
     assert secret_key not in json.dumps(resp.audit_record)
+
+
+def test_numeric_screen_is_not_a_guarantee() -> None:
+    """The limit the documents state: real numbers in the wrong place, or unsigned, pass."""
+    payload = {"surplus_change": -512.0, "effective_duration": 9.5}
+    reply = "Effective duration is 512 years and the surplus rose $9.50."
+    assert find_ungrounded_numbers(reply, payload, []) == []
 
 
 def test_llm_mode_accepts_strictly_grounded_reply(tmp_path: Path) -> None:

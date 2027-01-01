@@ -3,7 +3,7 @@
 import json
 import os
 import re
-from io import StringIO
+from io import BytesIO, StringIO
 from pathlib import Path
 
 import pandas as pd
@@ -13,6 +13,7 @@ from streamlit.testing.v1 import AppTest
 
 from alm.config import CURVE_LABELS, DAILY_CSV, METRICS_JSON, ROOT
 from alm.pipeline import build_alm_metrics, build_daily_curve_table, write_json_deterministic
+from alm.rag import copilot
 
 
 def _prepare_artifacts(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -113,7 +114,7 @@ def test_app_renders_all_three_tabs_without_exception(
     displayed = next(d.value for d in at.dataframe if "Scenario" in d.value)
     pd.testing.assert_frame_equal(exported, displayed, check_dtype=False)
     assert exported["Scenario"].tolist() == [s["label"] for s in stress]
-    assert exported["KRD-matched surplus change ($M)"].tolist() == pytest.approx(
+    assert exported["KRD-optimized surplus change ($M)"].tolist() == pytest.approx(
         [s["portfolios"]["curve_matched"]["surplus_change"] / 1e6 for s in stress]
     )
 
@@ -128,6 +129,34 @@ def test_app_renders_all_three_tabs_without_exception(
     answer = next(m.value for m in at.markdown if "Governed ALM Copilot Response" in m.value)
     assert "\\$" in answer
     assert not re.search(r"(?<!\\)\$", answer)
+
+
+def test_an_accepted_language_model_reply_is_labelled_as_screened_only(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The copilot tab calls the number check a screen, before and after a reply passes it."""
+    _prepare_artifacts(tmp_path, monkeypatch)
+    body = {"choices": [{"message": {"content": "See the locked payload for the figures."}}]}
+    monkeypatch.setattr(
+        copilot,
+        "_open_without_redirects",
+        lambda _req, timeout: BytesIO(json.dumps(body).encode("utf-8")),
+    )
+
+    at = AppTest.from_file(str(ROOT / "app.py"), default_timeout=30)
+    at.run()
+    assert any(
+        "numeric consistency screening" in m.value and "not a guarantee" in m.value
+        for m in at.markdown
+    )
+    at.radio(key="copilot_mode").set_value("llm").run()
+    at.text_input(key="copilot_api_key").set_value("test-key-not-a-secret")
+    at.button(key="copilot_submit").click().run()
+
+    assert not at.exception, f"App raised exception on llm reply: {at.exception}"
+    assert any("See the locked payload" in m.value for m in at.markdown)
+    assert any("not a guarantee" in caption.value for caption in at.caption)
 
 
 def test_custom_shock_panel_agrees_with_the_precomputed_stress_test(

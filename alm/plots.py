@@ -144,7 +144,7 @@ def plot_krd_bars(metrics: dict[str, Any], out_path: Path) -> Path:
 
     ax.bar(x - 1.5 * width, liab_krd, width, label="Liability Schedule", color="#222222")
     ax.bar(x - 0.5 * width, class_krd, width, label="Classical Redington", color="#1f77b4")
-    ax.bar(x + 0.5 * width, curve_krd, width, label="Curve-Based (KRD-Matched)", color="#2ca02c")
+    ax.bar(x + 0.5 * width, curve_krd, width, label="KRD-optimized", color="#2ca02c")
     ax.bar(x + 1.5 * width, unimm_krd, width, label="Un-immunized (5Y Par)", color="#d62728")
 
     ax.set_title(
@@ -183,7 +183,7 @@ def plot_stress_surplus(metrics: dict[str, Any], out_path: Path) -> Path:
     ax = fig.add_subplot(1, 1, 1)
 
     ax.bar(x - width, classical_m, width, label="Classical Redington", color="#1f77b4")
-    ax.bar(x, curve_m, width, label="Curve-Based (KRD-Matched)", color="#2ca02c")
+    ax.bar(x, curve_m, width, label="KRD-optimized", color="#2ca02c")
     ax.bar(x + width, unimm_m, width, label="Un-immunized (5Y Par)", color="#d62728")
 
     ax.axhline(0.0, color="black", linewidth=0.9)

@@ -1,4 +1,4 @@
-"""Governed ALM copilot: deterministic template synthesis, optional guarded LLM, audit log."""
+"""Governed ALM copilot: deterministic template synthesis, optional screened LLM, audit log."""
 
 import hashlib
 import ipaddress
@@ -26,7 +26,7 @@ NUMBER_RE = re.compile(
 
 @dataclass(frozen=True)
 class CopilotResponse:
-    """Structured copilot answer with provenance, grounding checks, and audit metadata."""
+    """Structured copilot answer with provenance, numeric screening result, and audit metadata."""
 
     answer: str
     model_mode: str
@@ -154,7 +154,11 @@ def find_ungrounded_numbers(
     payload: Mapping[str, Any],
     retrieved: Sequence[RetrievedChunk],
 ) -> list[str]:
-    """Return every numeric token in text that is not grounded in payload or retrieved chunks."""
+    """Numeric consistency screen: numbers in text that match no payload or chunk value.
+
+    An empty result is not a guarantee: nothing here tests which quantity, scenario or unit a
+    number was meant for, and a negative figure quoted without its sign passes.
+    """
     chunk_ids = [hit.chunk.chunk_id for hit in retrieved]
     allowed = collect_allowed_numbers(payload, retrieved)
     tokens = extract_number_tokens(text, ignore_chunk_ids=chunk_ids)
@@ -271,7 +275,10 @@ def render_template_answer(
                         if isinstance(pct, (int, float))
                         else ""
                     )
-                    lines.append(f"- **Surplus change ({p_key}):** {chg}{pct_str}")
+                    # show the portfolio's name: the saved key is an identifier
+                    known = port_sec.get(p_key) if isinstance(port_sec, Mapping) else None
+                    name = known.get("label", p_key) if isinstance(known, Mapping) else p_key
+                    lines.append(f"- **Surplus change, {name}:** {chg}{pct_str}")
 
     if not rendered_any:
         for k, v in payload.items():
@@ -441,8 +448,8 @@ def answer_query(
                 if ungrounded:
                     effective_mode = "llm_rejected_fallback_template"
                     fallback_reason = (
-                        "Rejected LLM reply because it introduced number(s) absent from the "
-                        f"locked payload and retrieved chunks: {ungrounded}. "
+                        "Numeric consistency screening rejected the LLM reply: these numbers "
+                        f"match nothing in the locked payload or retrieved chunks: {ungrounded}. "
                         "Fell back to deterministic template mode."
                     )
                     final_answer = template_answer

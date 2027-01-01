@@ -293,7 +293,7 @@ def _render_custom_shock(metrics: dict[str, Any], metrics_path: Path) -> None:
         key="shock_twist",
     )
     shock = _custom_shock(str(metrics_path), parallel_bp, twist_bp)
-    columns = st.columns(4)
+    columns = [*st.columns(2), *st.columns(2)]  # two rows, so portfolio names are not cut off
     columns[0].metric("Liability PV change", _millions(shock["liability_pv_change"]))
     for column, key in zip(columns[1:], PORTFOLIO_KEYS, strict=True):
         column.metric(
@@ -497,10 +497,11 @@ def _render_governed_copilot_tab(
     """Tab 3: Governed retrieval copilot grounded strictly in locked JSON & local KB."""
     st.subheader("Governed Actuarial ALM Copilot")
     st.markdown(
-        "Every number reported by this copilot comes strictly from the locked deterministic "
-        "JSON payload below or retrieved actuarial governance summaries. In optional **llm** "
-        "mode, any reply containing a number absent from the payload or retrieved chunks is "
-        "automatically rejected and replaced with the deterministic template."
+        "In template mode every number comes from the locked deterministic JSON payload below "
+        "or the retrieved governance summaries. The optional **llm** mode adds numeric "
+        "consistency screening: a reply with a number that matches nothing in those is "
+        "replaced by the template. The screen is not a guarantee: a number attached to the "
+        "wrong quantity, sign or unit can pass."
     )
 
     scenario_options = [("base_latest", f"Base Valuation Date ({metrics['valuation_date']})")] + [
@@ -547,6 +548,11 @@ def _render_governed_copilot_tab(
         if resp.fallback_reason:
             st.warning(_no_latex(resp.fallback_reason))
 
+        if resp.model_mode == "llm":
+            st.caption(
+                "Language-model text. It passed numeric consistency screening, which is not a "
+                "guarantee: check each figure against the payload."
+            )
         st.markdown(_no_latex(resp.answer))
 
         st.markdown("#### Retrieved Chunks & Provenance")
@@ -580,7 +586,7 @@ def _render_headlines(metrics: dict[str, Any]) -> None:
     liability = metrics["liability"]
     scenario = next(s for s in metrics["stress_tests"] if s["scenario_id"] == "steepener_2s30s")
     portfolios = scenario["portfolios"]
-    cards = st.columns(4)
+    cards = [*st.columns(2), *st.columns(2)]  # two rows, so portfolio names are not cut off
     cards[0].metric(
         "Liability present value",
         f"${liability['curve_pv'] / 1e6:,.3f}M",

@@ -21,12 +21,13 @@ If the hosted Streamlit app is asleep, use its wake-up button.
 | Liability present value on the bootstrapped curve | $16,344,723.10 |
 | Effective duration / sum of key rate durations | 10.2892 yr / 10.2892 yr |
 | Surplus change, -200 bp: un-immunized (5Y par bond) | -$2.365M |
-| Surplus change, -200 bp: KRD-matched portfolio | +$0.008M |
+| Surplus change, -200 bp: KRD-optimized portfolio | +$0.008M |
 | Surplus change, 2s30s steepener: classical Redington | -$0.511M |
-| Surplus change, 2s30s steepener: KRD-matched portfolio | -$0.040M |
+| Surplus change, 2s30s steepener: KRD-optimized portfolio | -$0.040M |
 
 The Redington portfolio meets the classical conditions at a flat yield but loses surplus when
-the curve steepens. Matching key rate durations (KRDs) reduces that loss in this scenario.
+the curve steepens. The KRD-optimized portfolio keeps its key rate duration (KRD) mismatch small,
+though not zero, and loses less in this scenario.
 
 ![Surplus change under stress](reports/figures/stress_surplus.png)
 
@@ -44,7 +45,7 @@ flowchart LR
 
 - **SOA Exam FM** — price bonds and measure duration and convexity.
 - **Yield curve construction** — bootstrap discount factors and check par-bond repricing.
-- **Asset-liability management** — compare Redington immunization with key rate matching.
+- **Asset-liability management** — compare Redington immunization with key rate duration optimization.
 - **Cash-flow matching** — minimize the cost of covering scheduled payments.
 - **Actuarial communication** — trace copilot responses to scenario inputs and source passages.
 
@@ -65,17 +66,19 @@ par repricing and whether key rate durations sum to effective duration.
    shifts of the par curve with full re-bootstrapping, and key rate durations at 2, 5, 10 and 30 years.
 3. **Liability.** $1,000,000 a year in years 1-20, plus
    $10,000,000 in year 15. It is an illustrative schedule, not company data.
-4. **Immunization.** Classical Redington at one flat yield, and a curve-based portfolio that matches
-   present value and effective duration and minimizes the key rate duration mismatch.
+4. **Immunization.** Classical Redington at one flat yield, and a KRD-optimized portfolio that
+   matches present value and effective duration on the curve and minimizes the key rate duration
+   mismatch.
    The resulting weights are 50.1% 20Y par bond, 36.6% 10Y zero, 12.4% 5Y zero, 0.9% 2Y zero.
 5. **Stress tests.** Parallel shifts, steepener, flattener, and two historical moves that the code
    finds in the data (the deepest 2s10s inversion was 2023-07-03, -108 bp).
 6. **Governed copilot.** A local BM25 + TF-IDF retriever over short summaries of ASOP 23, 41 and 56,
    the CAS AI Primer and Redington theory. The default mode needs no API key and writes no free-form
-   prose. It shows the locked numbers and the most relevant passages. An optional LLM mode rejects any
-   reply containing a number that is not in the locked payload or a cited passage.
+   prose. It shows the locked numbers and the most relevant passages. An optional LLM mode adds numeric
+   consistency screening: a reply with a number that matches no value in the locked payload or a
+   retrieved passage is replaced by the template. Passing the screen does not guarantee a correct reply.
 
-| Scenario (surplus change) | Classical Redington | KRD-matched | Un-immunized |
+| Scenario (surplus change) | Classical Redington | KRD-optimized | Un-immunized |
 |---|---|---|---|
 | Parallel +200 bp | +$0.182M | +$0.001M | +$1.589M |
 | Parallel -200 bp | +$0.137M | +$0.008M | -$2.365M |
@@ -128,15 +131,18 @@ missing on any date.
 - The classical portfolio matches present value at a single flat yield. On the bootstrapped curve it
   starts -$55,858.78 (-0.34% of the liability) from fully funded.
   Stress figures are changes from each portfolio's own starting point.
-- An exact key rate match is not possible with long-only holdings of these instruments. The smallest
-  achievable total mismatch is 0.3432 yr.
+- An exact key rate match is not possible with long-only holdings of these instruments, so the
+  KRD-optimized portfolio keeps a mismatch. The smallest achievable total mismatch is
+  0.3432 yr.
 - The liability's cash flows do not depend on interest rates. The study excludes lapses, options or mortality.
 - Assets are hypothetical Treasury-style zeros and par bonds priced off the same curve. No spreads,
   transaction costs, taxes or rebalancing. Immunization is measured at one instant.
 - Constant maturity yields are interpolated from market quotes. A different interpolation would
   give somewhat different forward rates.
-- The copilot's numeric check tests that a figure exists in the locked payload or a cited passage.
-  It does not test that the figure is attached to the right quantity or has the right sign.
+- The copilot's language-model check is numeric consistency screening, not a guarantee. It accepts a
+  figure that matches some value in the locked payload or a retrieved passage after rounding or unit
+  scaling. It does not test that the figure is attached to the right quantity, scenario or unit, or
+  has the right sign.
 
 ## AI-Assisted Engineering & Actuarial Governance Disclosure (ASOP 56 / 23 / 41)
 
