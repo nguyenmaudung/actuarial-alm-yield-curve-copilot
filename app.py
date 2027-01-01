@@ -14,6 +14,7 @@ import pandas as pd
 import plotly.graph_objects as go
 import streamlit as st
 
+from alm import ui
 from alm.config import (
     AUDIT_LOG,
     DAILY_CSV,
@@ -29,10 +30,11 @@ from alm.rag import HybridRetriever, answer_query, payload_sha256
 from alm.risk import liability_schedule
 
 REPO_URL = "https://github.com/nguyenmaudung/actuarial-alm-yield-curve-copilot"
-PORTFOLIO_KEYS = ("classical", "curve_matched", "unimmunized")
+PORTFOLIO_KEYS = tuple(ui.PORTFOLIOS)
 
 st.set_page_config(
     page_title="Actuarial ALM Yield Curve Copilot",
+    page_icon="📈",
     layout="wide",
 )
 
@@ -184,10 +186,10 @@ def _render_curve_and_risk_tab(
     snap = snapshots[selected_date] if selected_date in snapshots else metrics["latest_curve"]
     with col_info:
         st.caption(
-            f"Dataset coverage: {summary['first_date']} to {summary['last_date']} "
-            f"({summary['n_dates']:,} trading days). "
-            f"DF > 0 on all dates: {summary['df_positive_all_dates']} | "
-            f"Max par repricing error: {summary['max_par_reprice_error_dataset']:.2e}."
+            f"{summary['first_date']} to {summary['last_date']} · "
+            f"{summary['n_dates']:,} trading days  \n"
+            f"All discount factors positive? {'Yes' if summary['df_positive_all_dates'] else 'No'}"
+            f" · Maximum par repricing error {summary['max_par_reprice_error_dataset']:.2e}."
         )
 
     par_map = snap["par_by_tenor"]
@@ -197,92 +199,44 @@ def _render_curve_and_risk_tab(
     m3.metric("30Y Par Yield", f"{par_map['30Y'] * 100.0:.2f}%")
     m4.metric("2s10s Spread", f"{snap['spread_2s10s_bp']:+.1f} bp")
 
-    fig_curve = go.Figure()
-    mats = snap["grid_maturities"]
-    fig_curve.add_trace(
-        go.Scatter(
-            x=mats,
-            y=[v * 100.0 for v in snap["grid_par"]],
+    curve = go.Figure()
+    for field, label, color, dash in (
+        ("grid_par", "Par (PCHIP)", ui.BLUE, "solid"),
+        ("grid_spot", "Spot", ui.ORANGE, "solid"),
+        ("grid_forward", "6-month forward", ui.GREEN, "dash"),
+    ):
+        curve.add_scatter(
+            x=snap["grid_maturities"],
+            y=[rate * 100 for rate in snap[field]],
             mode="lines",
-            name="PCHIP Par Yield (BEY)",
-            line={"color": "#1f4e79", "width": 2.5},
+            name=label,
+            line={"color": color, "width": 2.5, "dash": dash},
         )
+    curve.add_scatter(
+        x=snap["par_tenors"],
+        y=[rate * 100 for rate in snap["par_yields"]],
+        mode="markers",
+        name="Treasury quotes",
+        marker={"color": ui.BLUE, "size": 8},
     )
-    fig_curve.add_trace(
-        go.Scatter(
-            x=snap["par_tenors"],
-            y=[v * 100.0 for v in snap["par_yields"]],
-            mode="markers",
-            name="Observed CMT Nodes",
-            marker={"color": "#1f4e79", "size": 8},
-        )
+    ui.chart(
+        curve,
+        f"Treasury yields · {snap['date']}",
+        "Maturity (years)",
+        "Bond-equivalent yield (% per year)",
+        "%{y:.3f}%",
     )
-    fig_curve.add_trace(
-        go.Scatter(
-            x=mats,
-            y=[v * 100.0 for v in snap["grid_spot"]],
-            mode="lines",
-            name="Bootstrapped Spot (BEY)",
-            line={"color": "#d95f02", "width": 2.2},
-        )
-    )
-    fig_curve.add_trace(
-        go.Scatter(
-            x=mats,
-            y=[v * 100.0 for v in snap["grid_forward"]],
-            mode="lines",
-            name="6M Implied Forward (BEY)",
-            line={"color": "#2ca02c", "width": 2.0, "dash": "dash"},
-        )
-    )
-    fig_curve.update_layout(
-        title=f"Bootstrapped Treasury Term Structure ({snap['date']})",
-        xaxis_title="Maturity (Years)",
-        yaxis_title="Yield (% p.a., BEY)",
-        height=420,
-        margin={"l": 40, "r": 20, "t": 50, "b": 40},
-    )
-    st.plotly_chart(fig_curve)
 
     if daily_df is not None and not daily_df.empty:
-        fig_hist = go.Figure()
-        fig_hist.add_trace(
-            go.Scatter(
-                x=daily_df["date"],
-                y=daily_df["2Y"] * 100.0,
-                mode="lines",
-                name="2Y Par (%)",
-                line={"color": "#1f77b4"},
+        history = go.Figure()
+        for tenor in ("2Y", "10Y", "30Y"):
+            history.add_scatter(
+                x=daily_df["date"], y=daily_df[tenor] * 100, mode="lines", name=tenor
             )
-        )
-        fig_hist.add_trace(
-            go.Scatter(
-                x=daily_df["date"],
-                y=daily_df["10Y"] * 100.0,
-                mode="lines",
-                name="10Y Par (%)",
-                line={"color": "#d95f02"},
-            )
-        )
-        fig_hist.add_trace(
-            go.Scatter(
-                x=daily_df["date"],
-                y=daily_df["30Y"] * 100.0,
-                mode="lines",
-                name="30Y Par (%)",
-                line={"color": "#2ca02c"},
-            )
-        )
-        fig_hist.update_layout(
-            title="Historical U.S. Treasury Par Yields (2022–2026)",
-            xaxis_title="Date",
-            yaxis_title="Par Yield (%)",
-            height=360,
-            margin={"l": 40, "r": 20, "t": 50, "b": 40},
-        )
-        st.plotly_chart(fig_hist)
+        history.update_xaxes(hoverformat="%d %b %Y")
+        ui.chart(history, "Treasury yield history", "Date", "Par yield (%)", "%{y:.2f}%")
 
-    st.subheader(f"Liability & Asset Risk Analytics ({metrics['valuation_date']})")
+    st.subheader(f"Liability and asset risk ({metrics['valuation_date']})")
     liab = metrics["liability"]
     l_cols = st.columns(5)
     l_cols[0].metric("Liability Curve PV", f"${liab['curve_pv']:,.0f}")
@@ -296,19 +250,27 @@ def _render_curve_and_risk_tab(
             "Asset": a["name"],
             "Type": a["kind"],
             "Maturity (Y)": a["maturity"],
-            "Coupon (%)": round(a["coupon_rate"] * 100.0, 2),
-            "Curve Price": round(a["curve_price"], 4),
-            "Flat ModDur": round(a["flat_mod_dur"], 4),
-            "EffDur": round(a["effective_duration"], 4),
-            "EffConv": round(a["effective_convexity"], 2),
-            "KRD 2Y": round(a["krd"]["2Y"], 3),
-            "KRD 5Y": round(a["krd"]["5Y"], 3),
-            "KRD 10Y": round(a["krd"]["10Y"], 3),
-            "KRD 30Y": round(a["krd"]["30Y"], 3),
+            "Coupon (%)": a["coupon_rate"] * 100,
+            "Curve price": a["curve_price"],
+            "Flat ModDur": a["flat_mod_dur"],
+            "EffDur": a["effective_duration"],
+            "EffConv": a["effective_convexity"],
+            **{f"KRD {tenor}": a["krd"][tenor] for tenor in KEY_RATE_LABELS},
         }
         for a in metrics["assets"]
     ]
-    st.dataframe(pd.DataFrame(asset_rows), hide_index=True)
+    ui.table(
+        pd.DataFrame(asset_rows),
+        {
+            "Maturity (Y)": "%.0f",
+            "Coupon (%)": "%.2f%%",
+            "Curve price": "$%.4f",
+            "Flat ModDur": "%.4f",
+            "EffDur": "%.4f",
+            "EffConv": "%.2f",
+            **{f"KRD {tenor}": "%.3f" for tenor in KEY_RATE_LABELS},
+        },
+    )
 
     if data_quality is not None:
         with st.expander("ASOP 23 Data Quality Summary"):
@@ -358,8 +320,8 @@ def _render_dedication(metrics: dict[str, Any]) -> None:
     years = [row["year"] for row in coupon["annual"]]
     figure = go.Figure()
     for column, name, color in (
-        ("mid_year_cash", "Bond cash at mid-year (waits 6 months)", "#d95f02"),
-        ("year_end_cash", "Bond cash at year end", "#1f77b4"),
+        ("mid_year_cash", "Mid-year coupons", ui.ORANGE),
+        ("year_end_cash", "Year-end cash", ui.BLUE),
     ):
         figure.add_trace(
             go.Bar(
@@ -375,18 +337,17 @@ def _render_dedication(metrics: dict[str, Any]) -> None:
             y=[row["paid"] / 1e6 for row in coupon["annual"]],
             name="Liability due at year end",
             mode="markers",
-            marker={"symbol": "line-ew-open", "size": 16, "color": "#000000"},
+            marker={"symbol": "line-ew-open", "size": 16, "color": ui.PURPLE},
         )
     )
-    figure.update_layout(
-        barmode="stack",
-        title="Coupon-bond match, year by year ($ Millions)",
-        xaxis_title="Year",
-        yaxis_title="$ Millions",
-        height=380,
-        margin={"l": 40, "r": 20, "t": 50, "b": 40},
+    figure.update_layout(barmode="stack")
+    ui.chart(
+        figure,
+        "Coupon-bond cash flows",
+        "Payment year",
+        "Cash flow ($ millions)",
+        "%{y:$.3f}M",
     )
-    st.plotly_chart(figure)
     st.caption(
         _no_latex(
             f"Both sets use {coupon['bonds_held']} bonds, one for each payment year, and never "
@@ -402,22 +363,32 @@ def _render_immunization_and_stress_tab(metrics: dict[str, Any], metrics_path: P
     ports = metrics["portfolios"]
     liab = metrics["liability"]
 
-    st.subheader(f"Portfolio Immunization Diagnostics ({metrics['valuation_date']})")
+    st.subheader(f"Portfolio comparison · {metrics['valuation_date']}")
     diag_rows = []
-    for key in ("classical", "curve_matched", "unimmunized"):
+    for key in PORTFOLIO_KEYS:
         p = ports[key]
         diag_rows.append(
             {
                 "Portfolio": p["label"],
-                "Curve EffDur (yr)": round(p["curve_effective_duration"], 4),
-                "Curve convexity": round(p["curve_effective_convexity"], 2),
-                "Curve-basis surplus ($)": round(p["curve_basis_surplus"]),
-                "KRD Mismatch (L2)": round(p["krd_mismatch_l2"], 4),
-                "PV match error": f"{p['pv_rel_error']:.2e}",
-                "Duration match error": f"{p['duration_rel_error']:.2e}",
+                "Effective duration (yr)": p["curve_effective_duration"],
+                "Curve convexity": p["curve_effective_convexity"],
+                "Starting surplus": p["curve_basis_surplus"],
+                "KRD mismatch (L2, yr)": p["krd_mismatch_l2"],
+                "PV match error": p["pv_rel_error"],
+                "Duration match error": p["duration_rel_error"],
             }
         )
-    st.dataframe(pd.DataFrame(diag_rows), hide_index=True)
+    ui.table(
+        pd.DataFrame(diag_rows),
+        {
+            "Effective duration (yr)": "%.4f",
+            "Curve convexity": "%.2f",
+            "Starting surplus": "dollar",
+            "KRD mismatch (L2, yr)": "%.4f",
+            "PV match error": "%.2e",
+            "Duration match error": "%.2e",
+        },
+    )
     st.caption(
         f"Liability: effective duration {liab['effective_duration']:.4f} yr, effective convexity "
         f"{liab['effective_convexity']:.2f}. Match errors are on each portfolio's own basis "
@@ -441,115 +412,74 @@ def _render_immunization_and_stress_tab(metrics: dict[str, Any], metrics_path: P
         )
     )
 
-    col_w, col_k = st.columns(2)
-    with col_w:
-        asset_names = list(ports["classical"]["pv_weights"].keys())
-        fig_w = go.Figure()
-        for key, color in (
-            ("classical", "#1f77b4"),
-            ("curve_matched", "#2ca02c"),
-            ("unimmunized", "#d62728"),
-        ):
-            fig_w.add_trace(
-                go.Bar(
-                    x=asset_names,
-                    y=[ports[key]["pv_weights"][a] * 100.0 for a in asset_names],
-                    name=ports[key]["label"],
-                    marker_color=color,
-                )
+    allocation, durations = st.columns(2)
+    with allocation:
+        names = list(classical["pv_weights"])
+        weights = go.Figure()
+        for key, label in ui.PORTFOLIOS.items():
+            weights.add_bar(
+                x=[name.replace("_", " ").title() for name in names],
+                y=[ports[key]["pv_weights"][name] * 100 for name in names],
+                name=label,
             )
-        fig_w.update_layout(
-            barmode="group",
-            title="Asset Allocation Weights (% of Initial PV)",
-            xaxis_title="Instrument",
-            yaxis_title="Weight (%)",
-            height=380,
-            margin={"l": 40, "r": 20, "t": 50, "b": 40},
-        )
-        st.plotly_chart(fig_w)
+        ui.chart(weights, "Asset allocation", "Instrument", "Share of initial PV (%)", "%{y:.2f}%")
 
-    with col_k:
-        keys = list(KEY_RATE_LABELS)
-        fig_krd = go.Figure()
-        fig_krd.add_trace(
-            go.Bar(
-                x=keys,
-                y=[liab["krd"][k] for k in keys],
-                name="Liability Schedule",
-                marker_color="#222222",
+    with durations:
+        profile = go.Figure()
+        for key, label in ui.PORTFOLIOS.items():
+            profile.add_bar(
+                x=KEY_RATE_LABELS, y=[ports[key]["krd"][k] for k in KEY_RATE_LABELS], name=label
             )
+        profile.add_bar(
+            x=KEY_RATE_LABELS, y=[liab["krd"][k] for k in KEY_RATE_LABELS], name="Liability"
         )
-        for key, color in (
-            ("classical", "#1f77b4"),
-            ("curve_matched", "#2ca02c"),
-            ("unimmunized", "#d62728"),
-        ):
-            fig_krd.add_trace(
-                go.Bar(
-                    x=keys,
-                    y=[ports[key]["krd"][k] for k in keys],
-                    name=ports[key]["label"],
-                    marker_color=color,
-                )
-            )
-        fig_krd.update_layout(
-            barmode="group",
-            title="Key Rate Duration Profile (Years)",
-            xaxis_title="Key Rate Tenor",
-            yaxis_title="KRD (Years)",
-            height=380,
-            margin={"l": 40, "r": 20, "t": 50, "b": 40},
-        )
-        st.plotly_chart(fig_krd)
+        ui.chart(profile, "Key rate duration", "Tenor (years)", "Duration (years)", "%{y:.3f} yr")
 
-    st.subheader("Stress Test Surplus Impact (Synthetic & Historical Curve Moves)")
+    st.subheader("Stress tests")
     stress = metrics["stress_tests"]
     labels = [s["label"] for s in stress]
-    fig_stress = go.Figure()
-    for key, color in (
-        ("classical", "#1f77b4"),
-        ("curve_matched", "#2ca02c"),
-        ("unimmunized", "#d62728"),
-    ):
-        fig_stress.add_trace(
-            go.Bar(
-                x=labels,
-                y=[s["portfolios"][key]["surplus_change"] / 1e6 for s in stress],
-                name=ports[key]["label"],
-                marker_color=color,
-            )
+    impact = go.Figure()
+    for key, label in ui.PORTFOLIOS.items():
+        impact.add_bar(
+            x=labels,
+            y=[s["portfolios"][key]["surplus_change"] / 1e6 for s in stress],
+            name=label,
         )
-    fig_stress.update_layout(
-        barmode="group",
-        title="Surplus Change Under Rate Shocks ($ Millions)",
-        xaxis_title="Scenario",
-        yaxis_title="Surplus Change ($M)",
-        height=420,
-        margin={"l": 40, "r": 20, "t": 50, "b": 80},
+    impact.update_xaxes(
+        tickvals=labels,
+        ticktext=[label.split(" (")[0].replace(" to ", "<br>to ") for label in labels],
     )
-    st.plotly_chart(fig_stress)
+    ui.chart(impact, "Surplus change by shock", "Scenario", "Change ($ millions)", "%{y:$.3f}M")
 
-    stress_rows = []
-    for s in stress:
-        stress_rows.append(
+    shifts = ("2Y", "10Y", "30Y")
+    results = pd.DataFrame(
+        [
             {
                 "Scenario": s["label"],
-                "2Y Shift (bp)": s["shifts_bp"]["2Y"],
-                "10Y Shift (bp)": s["shifts_bp"]["10Y"],
-                "30Y Shift (bp)": s["shifts_bp"]["30Y"],
-                "Liab PV Chg ($M)": round(s["liability_pv_change"] / 1e6, 3),
-                "Classical ΔSurplus ($M)": round(
-                    s["portfolios"]["classical"]["surplus_change"] / 1e6, 3
-                ),
-                "Curve-Based ΔSurplus ($M)": round(
-                    s["portfolios"]["curve_matched"]["surplus_change"] / 1e6, 3
-                ),
-                "Un-immunized ΔSurplus ($M)": round(
-                    s["portfolios"]["unimmunized"]["surplus_change"] / 1e6, 3
-                ),
+                **{f"{k} shift (bp)": s["shifts_bp"][k] for k in shifts},
+                "Liability PV change ($M)": s["liability_pv_change"] / 1e6,
+                **{
+                    f"{label} surplus change ($M)": s["portfolios"][key]["surplus_change"] / 1e6
+                    for key, label in ui.PORTFOLIOS.items()
+                },
             }
-        )
-    st.dataframe(pd.DataFrame(stress_rows), hide_index=True)
+            for s in stress
+        ]
+    )
+    ui.table(
+        results,
+        {
+            **{f"{k} shift (bp)": "%.1f" for k in shifts},
+            **{col: "$%.3f" for col in results if col.endswith("($M)")},
+        },
+    )
+    st.download_button(
+        "Download stress results (CSV)",
+        data=results.to_csv(index=False, lineterminator="\n"),
+        file_name=f"alm-stress-{metrics['valuation_date']}.csv",
+        mime="text/csv",
+        on_click="ignore",
+    )
 
     _render_custom_shock(metrics, metrics_path)
     _render_dedication(metrics)
@@ -626,14 +556,14 @@ def _render_governed_copilot_tab(
                 "Document": hit.chunk.doc_title,
                 "Section": hit.chunk.heading,
                 "Version": hit.chunk.version_date,
-                "RRF": round(hit.rrf_score, 4),
-                "BM25": round(hit.bm25_score, 3),
-                "TF-IDF": round(hit.tfidf_score, 3),
+                "RRF": hit.rrf_score,
+                "BM25": hit.bm25_score,
+                "TF-IDF": hit.tfidf_score,
                 "Official URL": hit.chunk.official_url,
             }
             for hit in resp.retrieved
         ]
-        st.dataframe(pd.DataFrame(chunk_rows), hide_index=True)
+        ui.table(pd.DataFrame(chunk_rows), {"RRF": "%.4f", "BM25": "%.3f", "TF-IDF": "%.3f"})
 
         if resp.audit_logged_to_disk:
             st.success(f"Audit record appended to `{audit_path}` (mode: `{resp.model_mode}`).")
@@ -645,12 +575,34 @@ def _render_governed_copilot_tab(
             st.json(resp.audit_record)
 
 
+def _render_headlines(metrics: dict[str, Any]) -> None:
+    """Compare both hedges under the same saved steepener at the valuation date."""
+    liability = metrics["liability"]
+    scenario = next(s for s in metrics["stress_tests"] if s["scenario_id"] == "steepener_2s30s")
+    portfolios = scenario["portfolios"]
+    cards = st.columns(4)
+    cards[0].metric(
+        "Liability present value",
+        f"${liability['curve_pv'] / 1e6:,.3f}M",
+        border=True,
+        help=f"Valued on {metrics['valuation_date']} using the bootstrapped Treasury curve.",
+    )
+    cards[1].metric("Effective duration", f"{liability['effective_duration']:.4f} yr", border=True)
+    for card, key in zip(cards[2:], ("classical", "curve_matched"), strict=True):
+        card.metric(
+            f"{ui.PORTFOLIOS[key]} · steepener",
+            _millions(portfolios[key]["surplus_change"]),
+            border=True,
+            help=f"Change in assets minus liabilities under {scenario['label']}.",
+        )
+
+
 def main() -> None:
     """Main Streamlit entry point."""
-    st.title("Actuarial ALM Yield Curve & Governed Copilot")
-    st.caption(
-        "U.S. Treasury CMT Par Bootstrapping · Key-Rate Durations · "
-        "Redington Immunization · Stress Testing · Governed Retrieval Copilot"
+    st.title("Treasury yield curves and liability hedging")
+    st.write(
+        "How much surplus does each bond portfolio gain or lose when short and long rates "
+        "move in different directions?"
     )
 
     metrics_path = _artifact_path("ALM_METRICS_PATH", METRICS_JSON)
@@ -659,7 +611,19 @@ def main() -> None:
     audit_path = _artifact_path("ALM_AUDIT_LOG_PATH", AUDIT_LOG)
 
     with st.sidebar:
-        st.header("Copilot Settings")
+        st.header("About")
+        st.markdown(
+            "Compare bond portfolios against a schedule of future payments.  \n"
+            "Explore rate shocks and trace the results to their inputs."
+        )
+        st.markdown(
+            "**Data** · U.S. Treasury daily par yields  \n"
+            "**Method** · Bootstrap the curve and reprice each hedge."
+        )
+        st.markdown(f"[Code]({REPO_URL}) · [Portfolio](https://nguyenmaudung.github.io)")
+        st.caption("Built with AI coding assistants; figures come from tested code.")
+        st.divider()
+        st.subheader("Copilot settings")
         mode = st.radio(
             "Response mode",
             options=["template", "llm"],
@@ -695,11 +659,9 @@ def main() -> None:
         st.divider()
         st.markdown(
             "**Governance Notice (ASOP 23 / 41 / 56)**\n\n"
-            "All quantitative metrics are precomputed by deterministic tested Python code "
-            "using official U.S. Treasury par yield curve data. Educational portfolio project; "
-            "not investment advice or a formal Statement of Actuarial Opinion."
+            "The app reads saved results and reprices fixed holdings for custom shocks. "
+            "This educational study provides neither investment advice nor an actuarial opinion."
         )
-        st.markdown(f"[Source code and method]({REPO_URL})")
 
     metrics = _load_json(str(metrics_path))
     daily_df = _load_daily_csv(str(daily_path))
@@ -712,14 +674,22 @@ def main() -> None:
         )
         return
 
+    _render_headlines(metrics)
+    st.caption(
+        f"Valuation on {metrics['valuation_date']} · Steepener cards show changes in surplus "
+        "when short rates fall and long rates rise. KRD means key rate duration."
+    )
     tab_curve, tab_imm, tab_copilot = st.tabs(
         ["Curve & Risk", "Immunization & Stress", "Governed Copilot"]
     )
     with tab_curve:
+        st.caption("Choose a date to compare Treasury quotes with spot and forward rates.")
         _render_curve_and_risk_tab(metrics, daily_df, data_quality)
     with tab_imm:
+        st.caption("Compare each hedge with the liability, then try a rate shock of your own.")
         _render_immunization_and_stress_tab(metrics, metrics_path)
     with tab_copilot:
+        st.caption("Pick a scenario and check the answer against its figures and sources.")
         _render_governed_copilot_tab(
             metrics=metrics,
             mode=mode,

@@ -7,6 +7,7 @@
 | Anthropic Claude through the Antigravity CLI | First draft of the configuration and data loading modules. |
 | Google Gemini through the Antigravity CLI | First draft of the curve, risk, immunization, retrieval and charting code, the app, the tests and the reference summaries. The run ended at a usage limit before the documents were written. |
 | Anthropic Claude (Claude Code) | Data download, review of the above, the fixes listed below, added tests, and these documents. Later added the cash-flow matching module, its figure, app section and tests. |
+| OpenAI Codex | Updated the dashboard, browser theme and README template. Added regression checks for the headline cards, charts, CSV download and browser bundle. |
 
 No human has reviewed the code line by line and no credentialed actuary has reviewed the results.
 
@@ -35,6 +36,7 @@ No human has reviewed the code line by line and no credentialed actuary has revi
 
 | Symptom | Root cause | Fix | Guarded by |
 |---|---|---|---|
+| The browser bundle omitted the local theme. | The site builder passed only the entry point, packages and files to stlite. | Read the Streamlit theme from TOML and pass it to `mount` through `streamlitConfig`. | `test_site_bundle_contains_every_file_it_references` |
 | A correct reply mentioning "ASOP 56" was rejected. | The retriever ranked Redington passages above the standard the question named, so its number was not in the cited text. | A document named in the question always gets a place in the results. | `test_documents_named_in_the_query_are_always_retrieved`, `test_llm_mode_accepts_strictly_grounded_reply` |
 | An LLM reply with no text would have been shown as the answer "None" (found in review). | The reply content was converted to text without checking it. | Empty or malformed replies fall back to template mode. | `test_llm_mode_falls_back_on_a_malformed_reply` |
 | The public app would send requests to any address typed as the API base (found in review). | The endpoint was not validated. | Only https addresses on public hosts are accepted. | `test_llm_mode_refuses_unsafe_endpoints_without_calling_them` |

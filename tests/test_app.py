@@ -3,10 +3,12 @@
 import json
 import os
 import re
+from io import StringIO
 from pathlib import Path
 
 import pandas as pd
 import pytest
+import streamlit as st
 from streamlit.testing.v1 import AppTest
 
 from alm.config import CURVE_LABELS, DAILY_CSV, METRICS_JSON, ROOT
@@ -63,6 +65,16 @@ def test_app_renders_all_three_tabs_without_exception(
 ) -> None:
     """AppTest loads app.py, renders all 3 tabs, and runs a governed copilot query cleanly."""
     _prepare_artifacts(tmp_path, monkeypatch)
+    saved = json.loads(Path(os.environ.get("ALM_METRICS_PATH", METRICS_JSON)).read_bytes())
+    downloads: list[str] = []
+    download_button = st.download_button
+
+    def capture_csv(label: str, data: str, **kwargs: str) -> bool:
+        """Inspect the actual download while still rendering the Streamlit widget."""
+        downloads.append(data)
+        return download_button(label, data, **kwargs)
+
+    monkeypatch.setattr(st, "download_button", capture_csv)
 
     at = AppTest.from_file(str(ROOT / "app.py"), default_timeout=30)
     at.run()
@@ -73,6 +85,37 @@ def test_app_renders_all_three_tabs_without_exception(
     assert "Curve & Risk" in labels
     assert "Immunization & Stress" in labels
     assert "Governed Copilot" in labels
+    assert all(tab.caption for tab in at.tabs)
+
+    cards = list(at.metric)[:4]
+    assert all(card.proto.show_border for card in cards)
+    liability = saved["liability"]
+    assert cards[0].value == f"${liability['curve_pv'] / 1e6:,.3f}M"
+    assert cards[1].value == f"{liability['effective_duration']:.4f} yr"
+    stress = saved["stress_tests"]
+    steepener = next(s for s in stress if s["scenario_id"] == "steepener_2s30s")
+    for card, key in zip(cards[2:], ("classical", "curve_matched"), strict=True):
+        change = steepener["portfolios"][key]["surplus_change"]
+        assert card.value == f"{'-' if change < 0 else '+'}${abs(change) / 1e6:,.3f}M"
+
+    charts = at.get("plotly_chart")
+    assert len(charts) == 6
+    for chart in charts:
+        spec = json.loads(chart.proto.spec)
+        layout = spec["layout"]["template"]["layout"]
+        assert layout["hovermode"] == "x unified"
+        assert layout["legend"]["orientation"] == "h"
+        assert not layout["xaxis"]["showgrid"] and layout["yaxis"]["showgrid"]
+        assert all(trace["hovertemplate"] for trace in spec["data"])
+
+    assert len(downloads) == 1
+    exported = pd.read_csv(StringIO(downloads[0]))
+    displayed = next(d.value for d in at.dataframe if "Scenario" in d.value)
+    pd.testing.assert_frame_equal(exported, displayed, check_dtype=False)
+    assert exported["Scenario"].tolist() == [s["label"] for s in stress]
+    assert exported["KRD-matched surplus change ($M)"].tolist() == pytest.approx(
+        [s["portfolios"]["curve_matched"]["surplus_change"] / 1e6 for s in stress]
+    )
 
     # Exercise the Governed Copilot tab query workflow in deterministic template mode.
     at.text_input(key="copilot_query").set_value(

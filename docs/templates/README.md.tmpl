@@ -1,15 +1,16 @@
-# Actuarial ALM: Treasury Yield Curve, Immunization and a Governed Copilot
+# Treasury yield curves and asset-liability management
 
-Turns official U.S. Treasury par yields into spot and forward curves, measures a long-dated
-liability's interest rate risk, immunizes it two ways, stress tests the result, and answers
-questions with numbers that can only come from the tested engine.
+Compare how well two bond portfolios protect a long-term liability when Treasury rates rise, fall or change shape.
 
 [![CI](https://github.com/nguyenmaudung/actuarial-alm-yield-curve-copilot/actions/workflows/ci.yml/badge.svg)](https://github.com/nguyenmaudung/actuarial-alm-yield-curve-copilot/actions/workflows/ci.yml)
+[![Live app](https://img.shields.io/badge/live%20app-Streamlit-1f4e79)](https://nguyenmaudung-treasury-alm.streamlit.app)
+![Python 3.12](https://img.shields.io/badge/python-3.12-1f4e79)
 
-Live demo: https://nguyenmaudung-treasury-alm.streamlit.app (if it is asleep, press the wake-up
-button). In-browser version: https://nguyenmaudung.github.io/actuarial-alm-yield-curve-copilot/
-(Python runs in your browser, so the first visit can take a minute or two; if a package download
-fails, reload. The optional LLM mode does not work in the in-browser version).
+Live demo: LIVE_DEMO_URL
+
+[Run in your browser](https://nguyenmaudung.github.io/actuarial-alm-yield-curve-copilot/)
+for template mode only. The first visit downloads Python and can take a minute or two.
+If the hosted Streamlit app is asleep, use its wake-up button.
 
 ## Headline results (valuation date {{VALUATION_DATE}})
 
@@ -24,16 +25,38 @@ fails, reload. The optional LLM mode does not work in the in-browser version).
 | Surplus change, 2s30s steepener: classical Redington | {{STRESS_STEEP_CLASS}} |
 | Surplus change, 2s30s steepener: KRD-matched portfolio | {{STRESS_STEEP_CURVE}} |
 
-The point of the last two rows: a portfolio that satisfies all three classical Redington conditions
-can still lose money when the curve changes shape. Matching key rate durations removes most of that.
-
-![Par, spot and forward curves](reports/figures/par_spot_forward.png)
+The Redington portfolio meets the classical conditions at a flat yield but loses surplus when
+the curve steepens. Matching key rate durations (KRDs) reduces that loss in this scenario.
 
 ![Surplus change under stress](reports/figures/stress_surplus.png)
 
-![Treasury par yields 2022-2026 and the 2s10s spread](reports/figures/curve_history_2022_2026.png)
+## How it works
 
-## What it does
+```mermaid
+flowchart LR
+    A["U.S. Treasury par yields"] --> B["Tested Python engine"]
+    B --> C["reports/*.json"]
+    C --> D["Streamlit app"]
+    C --> E["README and interview notes"]
+```
+
+## What it demonstrates
+
+- **SOA Exam FM** — price bonds and measure duration and convexity.
+- **Yield curve construction** — bootstrap discount factors and check par-bond repricing.
+- **Asset-liability management** — compare Redington immunization with key rate matching.
+- **Cash-flow matching** — minimize the cost of covering scheduled payments.
+- **Actuarial communication** — trace copilot responses to scenario inputs and source passages.
+
+## Method and validation
+
+![Par, spot and forward curves](reports/figures/par_spot_forward.png)
+
+[View Treasury par yield history and the 2s10s spread](reports/figures/curve_history_2022_2026.png)
+
+Positive discount factors across all dates? **{{DF_POSITIVE_ALL}}**.
+The smallest discount factor was {{MIN_DF}}. The tests also check flat-curve recovery,
+par repricing and whether key rate durations sum to effective duration.
 
 1. **Bootstrapping.** Treasury constant maturity par yields (semiannual basis) are interpolated
    with a shape-preserving cubic (PCHIP) to every half year up to 30 years, then solved for discount
@@ -43,13 +66,13 @@ can still lose money when the curve changes shape. Matching key rate durations r
 3. **Liability.** {{LIAB_LEVEL_PAYMENT}} a year in years {{LIAB_FIRST_YEAR}}-{{LIAB_LAST_YEAR}}, plus
    {{LIAB_LUMP_SUM}} in year {{LIAB_LUMP_YEAR}}. It is an illustrative schedule, not company data.
 4. **Immunization.** Classical Redington at one flat yield, and a curve-based portfolio that matches
-   present value and effective duration and minimizes the key rate duration mismatch:
-   {{CURVE_WEIGHTS}}.
+   present value and effective duration and minimizes the key rate duration mismatch.
+   The resulting weights are {{CURVE_WEIGHTS}}.
 5. **Stress tests.** Parallel shifts, steepener, flattener, and two historical moves that the code
    finds in the data (the deepest 2s10s inversion was {{MOST_INV_DATE}}, {{MOST_INV_SPREAD_BP}}).
 6. **Governed copilot.** A local BM25 + TF-IDF retriever over short summaries of ASOP 23, 41 and 56,
    the CAS AI Primer and Redington theory. The default mode needs no API key and writes no free-form
-   prose: it shows the locked numbers and the most relevant passages. An optional LLM mode rejects any
+   prose. It shows the locked numbers and the most relevant passages. An optional LLM mode rejects any
    reply containing a number that is not in the locked payload or a cited passage.
 
 | Scenario (surplus change) | Classical Redington | KRD-matched | Un-immunized |
@@ -79,7 +102,9 @@ longest bond.
 ```
 pip install -r requirements-dev.txt
 streamlit run app.py
-pytest -q
+python -m pytest -q
+python -m ruff check .
+python -m scripts.build_site
 ```
 
 `python -m scripts.run_pipeline` rebuilds every file in `reports/` from the committed
@@ -88,9 +113,9 @@ pytest -q
 ## Data
 
 U.S. Department of the Treasury,
-[Daily Treasury Par Yield Curve Rates](https://home.treasury.gov/resource-center/data-chart-center/interest-rates),
+[Daily Treasury Par Yield Curve Rates](https://home.treasury.gov/resource-center/data-chart-center/interest-rates/TextView?type=daily_treasury_yield_curve),
 {{FIRST_DATE}} to {{LAST_DATE}}. The 4-month rate is blank on {{MISSING_4M_COUNT}} dates and the
-1.5-month rate on {{MISSING_15M_COUNT}} dates; neither tenor is used. No tenor used by the curve is
+1.5-month rate on {{MISSING_15M_COUNT}} dates. Neither tenor is used. No tenor used by the curve is
 missing on any date.
 
 ## Limitations
@@ -98,11 +123,11 @@ missing on any date.
 - The classical portfolio matches present value at a single flat yield. On the bootstrapped curve it
   starts {{CLASS_CURVE_SURPLUS}} ({{CLASS_CURVE_SURPLUS_PCT}} of the liability) from fully funded.
   Stress figures are changes from each portfolio's own starting point.
-- An exact key rate match is not possible with long-only holdings of these instruments: the smallest
+- An exact key rate match is not possible with long-only holdings of these instruments. The smallest
   achievable total mismatch is {{CURVE_MIN_L1}}.
-- The liability's cash flows do not depend on interest rates: no lapses, options or mortality.
+- The liability's cash flows do not depend on interest rates. The study excludes lapses, options or mortality.
 - Assets are hypothetical Treasury-style zeros and par bonds priced off the same curve. No spreads,
-  transaction costs, taxes or rebalancing; immunization is measured at one instant.
+  transaction costs, taxes or rebalancing. Immunization is measured at one instant.
 - Constant maturity yields are interpolated from market quotes. A different interpolation would
   give somewhat different forward rates.
 - The copilot's numeric check tests that a figure exists in the locked payload or a cited passage.
@@ -110,13 +135,17 @@ missing on any date.
 
 ## AI-Assisted Engineering & Actuarial Governance Disclosure (ASOP 56 / 23 / 41)
 
-The first version of the code and of the reference summaries was produced with AI coding assistants
-(Google Gemini, and Anthropic Claude through the Antigravity CLI). Anthropic Claude (Claude Code)
-then reviewed it, fixed defects, added tests and wrote these documents. Every number comes from
-deterministic, tested Python and is written to `reports/*.json`; this page is generated from those
-files. No line-by-line human code review is claimed, and no credentialed actuary has reviewed the
-work. It is a learning project, not a statement of actuarial opinion or investment advice.
+AI coding assistants helped produce the code and first drafts. Google Gemini and Anthropic
+Claude contributed to the original implementation, tests and documentation. OpenAI Codex
+updated the dashboard, browser build, documentation and regression tests. Deterministic,
+tested Python produces the reported results. The pipeline renders this page from the same
+values it writes to `reports/*.json`. No line-by-line human review is claimed. No credentialed
+actuary has reviewed the work. This educational example provides neither an actuarial opinion
+nor investment advice.
 
-ASOP references: ASOP 23 (effective April 30, 2017), ASOP 56 (effective October 1, 2020), and
-ASOP 41 (2010 revision, effective May 1, 2011; a newer revision takes effect July 1, 2027).
-Details: [AI governance log](docs/AI_GOVERNANCE_LOG.md), [interview defense](docs/INTERVIEW_DEFENSE.md).
+ASOP 23 took effect on 30 April 2017 and ASOP 56 on 1 October 2020.
+The current ASOP 41 revision dates from 2010 and took effect on 1 May 2011.
+A newer revision takes effect on 1 July 2027.
+
+See the [AI governance log](docs/AI_GOVERNANCE_LOG.md) and
+[interview defense](docs/INTERVIEW_DEFENSE.md).
