@@ -394,11 +394,12 @@
     "krd": {
       "2Y": 0.031696,
       "5Y": 0.148785,
-      "10Y": 7.193319,
-      "30Y": 2.915439
+      "10Y": 4.277879,
+      "20Y": 5.830878,
+      "30Y": 0.0
     },
     "krd_sum": 10.28924,
-    "krd_vs_eff_dur_diff": -2.48e-06
+    "krd_vs_eff_dur_diff": -2.95e-06
   },
   "assets": [
     {
@@ -416,6 +417,7 @@
         "2Y": 1.953381,
         "5Y": 0.0,
         "10Y": 0.0,
+        "20Y": 0.0,
         "30Y": 0.0
       }
     },
@@ -434,6 +436,7 @@
         "2Y": -0.335847,
         "5Y": 5.2191,
         "10Y": 0.0,
+        "20Y": 0.0,
         "30Y": 0.0
       }
     },
@@ -452,6 +455,7 @@
         "2Y": -0.352248,
         "5Y": -1.353118,
         "10Y": 11.51616,
+        "20Y": 0.0,
         "30Y": 0.0
       }
     },
@@ -469,8 +473,9 @@
       "krd": {
         "2Y": -0.415456,
         "5Y": -1.595922,
-        "10Y": 7.474316,
-        "30Y": 14.816939
+        "10Y": -7.342626,
+        "20Y": 29.633881,
+        "30Y": 0.0
       }
     },
     {
@@ -487,8 +492,9 @@
       "krd": {
         "2Y": -0.405193,
         "5Y": -1.556497,
-        "10Y": -17.703803,
-        "30Y": 49.339108
+        "10Y": -7.161239,
+        "20Y": -21.085127,
+        "30Y": 59.88166
       }
     },
     {
@@ -506,6 +512,7 @@
         "2Y": 1.883253,
         "5Y": 0.0,
         "10Y": 0.0,
+        "20Y": 0.0,
         "30Y": 0.0
       }
     },
@@ -524,6 +531,7 @@
         "2Y": 0.0,
         "5Y": 4.376239,
         "10Y": 0.0,
+        "20Y": 0.0,
         "30Y": 0.0
       }
     },
@@ -542,6 +550,7 @@
         "2Y": 0.0,
         "5Y": 0.0,
         "10Y": 7.753004,
+        "20Y": 0.0,
         "30Y": 0.0
       }
     },
@@ -559,8 +568,9 @@
       "krd": {
         "2Y": 0.0,
         "5Y": 0.0,
-        "10Y": 6.0648,
-        "30Y": 6.064799
+        "10Y": 0.0,
+        "20Y": 12.129598,
+        "30Y": 0.0
       }
     },
     {
@@ -578,7 +588,8 @@
         "2Y": 0.0,
         "5Y": 0.0,
         "10Y": 0.0,
-        "30Y": 14.55
+        "20Y": 0.0,
+        "30Y": 14.549997
       }
     }
   ],
@@ -586,28 +597,28 @@
     "classical": {
       "label": "Classical Redington (flat yield)",
       "pv_weights": {
-        "zero_2y": 0.10523036,
-        "zero_5y": 0.1034596,
-        "zero_10y": 0.10050833,
-        "zero_20y": 0.09460579,
-        "zero_30y": 0.08870325,
-        "par_2y": 0.10527292,
-        "par_5y": 0.10376909,
-        "par_10y": 0.10175176,
-        "par_20y": 0.09913552,
-        "par_30y": 0.09756338
+        "zero_2y": 0.00666212,
+        "zero_5y": 0.12414762,
+        "zero_10y": 0.23812349,
+        "zero_20y": 0.1592004,
+        "zero_30y": 0.0,
+        "par_2y": 0.00322305,
+        "par_5y": 0.10336508,
+        "par_10y": 0.18246032,
+        "par_20y": 0.15308603,
+        "par_30y": 0.02973188
       },
       "units": {
-        "zero_2y": 19162.611216,
-        "zero_5y": 22155.854986,
-        "zero_10y": 28200.702971,
-        "zero_20y": 45567.57436,
-        "zero_30y": 73342.894289,
-        "par_2y": 17368.125452,
-        "par_5y": 17287.606884,
-        "par_10y": 16977.010761,
-        "par_20y": 15929.398516,
-        "par_30y": 15687.663557
+        "zero_2y": 1213.183149,
+        "zero_5y": 26586.190872,
+        "zero_10y": 66812.868488,
+        "zero_20y": 76680.044334,
+        "zero_30y": 0.0,
+        "par_2y": 531.745195,
+        "par_5y": 17220.299381,
+        "par_10y": 30443.019291,
+        "par_20y": 24598.331747,
+        "par_30y": 4780.725023
       },
       "pv_assets": 16344723.1041,
       "pv_liability": 16344723.1041,
@@ -615,49 +626,50 @@
       "duration_assets": 10.162621,
       "duration_liability": 10.162621,
       "duration_rel_error": 0.0,
-      "convexity_assets": 187.96453,
+      "convexity_assets": 144.093644,
       "convexity_liability": 137.232042,
-      "curve_pv_assets": 16288864.3216,
-      "curve_effective_duration": 10.098987,
-      "curve_effective_convexity": 186.832241,
+      "curve_pv_assets": 16362938.226,
+      "curve_effective_duration": 10.20215,
+      "curve_effective_convexity": 145.222703,
       "krd": {
-        "2Y": 0.266045,
-        "5Y": 0.605209,
-        "10Y": 1.767251,
-        "30Y": 7.460476
+        "2Y": -0.170993,
+        "5Y": 0.554116,
+        "10Y": 3.150007,
+        "20Y": 6.243912,
+        "30Y": 0.425104
       },
-      "krd_mismatch_l2": 7.096677,
+      "krd_mismatch_l2": 1.352325,
       "flat_yield": 0.05477376,
-      "convexity_ratio": 1.369684,
-      "flat_shift_plus_1bp_surplus": 4.139597,
-      "flat_shift_minus_1bp_surplus": 4.152499,
-      "curve_basis_surplus": -55858.7825
+      "convexity_ratio": 1.05,
+      "flat_shift_plus_1bp_surplus": 0.559661,
+      "flat_shift_minus_1bp_surplus": 0.561851,
+      "curve_basis_surplus": 18215.1219
     },
     "curve_matched": {
       "label": "KRD-optimized (curve-based)",
       "pv_weights": {
-        "zero_2y": 0.00938966,
-        "zero_5y": 0.12357188,
-        "zero_10y": 0.36629348,
+        "zero_2y": 0.00880801,
+        "zero_5y": 0.12335576,
+        "zero_10y": 0.37540762,
         "zero_20y": 0.0,
         "zero_30y": 0.0,
         "par_2y": 0.0,
         "par_5y": 0.0,
         "par_10y": 0.0,
-        "par_20y": 0.50074498,
-        "par_30y": 0.0
+        "par_20y": 0.48678956,
+        "par_30y": 0.00563906
       },
       "units": {
-        "zero_2y": 1693.545168,
-        "zero_5y": 25912.891391,
-        "zero_10y": 100440.894908,
+        "zero_2y": 1588.63681,
+        "zero_5y": 25867.570854,
+        "zero_10y": 102940.071303,
         "zero_20y": 0.0,
         "zero_30y": 0.0,
         "par_2y": 0.0,
         "par_5y": 0.0,
         "par_10y": 0.0,
-        "par_20y": 81845.3802,
-        "par_30y": 0.0
+        "par_20y": 79564.404906,
+        "par_30y": 921.688886
       },
       "pv_assets": 16344723.1041,
       "pv_liability": 16344723.1041,
@@ -665,20 +677,21 @@
       "duration_assets": 10.289243,
       "duration_liability": 10.289243,
       "duration_rel_error": 0.0,
-      "convexity_assets": 141.30714,
+      "convexity_assets": 141.217121,
       "convexity_liability": 140.16632,
       "curve_pv_assets": 16344723.1041,
       "curve_effective_duration": 10.289243,
-      "curve_effective_convexity": 141.30714,
+      "curve_effective_convexity": 141.217121,
       "krd": {
-        "2Y": -0.152186,
-        "5Y": 0.149296,
-        "10Y": 7.255212,
-        "30Y": 3.036917
+        "2Y": -0.15646,
+        "5Y": 0.135835,
+        "10Y": 4.323254,
+        "20Y": 5.904562,
+        "30Y": 0.082048
       },
-      "krd_mismatch_l2": 0.228912,
+      "krd_mismatch_l2": 0.223138,
       "curve_basis_surplus": 0.0,
-      "krd_min_l1_mismatch_long_only": 0.343205
+      "krd_min_l1_mismatch_long_only": 0.368542
     },
     "unimmunized": {
       "label": "Un-immunized (100% 5Y par bond)",
@@ -721,9 +734,10 @@
         "2Y": 0.0,
         "5Y": 4.376239,
         "10Y": 0.0,
+        "20Y": 0.0,
         "30Y": 0.0
       },
-      "krd_mismatch_l2": 8.838325,
+      "krd_mismatch_l2": 8.376859,
       "curve_basis_surplus": 0.0
     }
   },
@@ -748,18 +762,18 @@
       "liability_pv_change": -2948481.168,
       "portfolios": {
         "classical": {
-          "asset_pv_base": 16288864.3216,
-          "asset_pv_shock": 13522524.9115,
-          "asset_pv_change": -2766339.4101,
-          "surplus_change": 182141.7579,
-          "surplus_change_pct_liab": 0.01114377
+          "asset_pv_base": 16362938.226,
+          "asset_pv_shock": 13449446.3365,
+          "asset_pv_change": -2913491.8895,
+          "surplus_change": 34989.2785,
+          "surplus_change_pct_liab": 0.00214071
         },
         "curve_matched": {
           "asset_pv_base": 16344723.1041,
-          "asset_pv_shock": 13397233.6916,
-          "asset_pv_change": -2947489.4125,
-          "surplus_change": 991.7555,
-          "surplus_change_pct_liab": 6.068e-05
+          "asset_pv_shock": 13396879.1246,
+          "asset_pv_change": -2947843.9795,
+          "surplus_change": 637.1886,
+          "surplus_change_pct_liab": 3.898e-05
         },
         "unimmunized": {
           "asset_pv_base": 16344723.1041,
@@ -790,18 +804,18 @@
       "liability_pv_change": 3872602.5952,
       "portfolios": {
         "classical": {
-          "asset_pv_base": 16288864.3216,
-          "asset_pv_shock": 20298639.612,
-          "asset_pv_change": 4009775.2903,
-          "surplus_change": 137172.6951,
-          "surplus_change_pct_liab": 0.00839248
+          "asset_pv_base": 16362938.226,
+          "asset_pv_shock": 20237832.1039,
+          "asset_pv_change": 3874893.8778,
+          "surplus_change": 2291.2826,
+          "surplus_change_pct_liab": 0.00014018
         },
         "curve_matched": {
           "asset_pv_base": 16344723.1041,
-          "asset_pv_shock": 20225255.0388,
-          "asset_pv_change": 3880531.9347,
-          "surplus_change": 7929.3395,
-          "surplus_change_pct_liab": 0.00048513
+          "asset_pv_shock": 20225107.7061,
+          "asset_pv_change": 3880384.602,
+          "surplus_change": 7782.0068,
+          "surplus_change_pct_liab": 0.00047612
         },
         "unimmunized": {
           "asset_pv_base": 16344723.1041,
@@ -828,29 +842,29 @@
         "30Y": 50.0
       },
       "liability_pv_base": 16344723.1041,
-      "liability_pv_shock": 16389246.9367,
-      "liability_pv_change": 44523.8325,
+      "liability_pv_shock": 16371117.473,
+      "liability_pv_change": 26394.3688,
       "portfolios": {
         "classical": {
-          "asset_pv_base": 16288864.3216,
-          "asset_pv_shock": 15822742.7981,
-          "asset_pv_change": -466121.5235,
-          "surplus_change": -510645.356,
-          "surplus_change_pct_liab": -0.03124222
+          "asset_pv_base": 16362938.226,
+          "asset_pv_shock": 16316370.6511,
+          "asset_pv_change": -46567.575,
+          "surplus_change": -72961.9438,
+          "surplus_change_pct_liab": -0.00446394
         },
         "curve_matched": {
           "asset_pv_base": 16344723.1041,
-          "asset_pv_shock": 16349155.768,
-          "asset_pv_change": 4432.6639,
-          "surplus_change": -40091.1686,
-          "surplus_change_pct_liab": -0.00245285
+          "asset_pv_shock": 16349173.353,
+          "asset_pv_change": 4450.2489,
+          "surplus_change": -21944.1199,
+          "surplus_change_pct_liab": -0.00134258
         },
         "unimmunized": {
           "asset_pv_base": 16344723.1041,
-          "asset_pv_shock": 16628968.8531,
-          "asset_pv_change": 284245.749,
-          "surplus_change": 239721.9165,
-          "surplus_change_pct_liab": 0.01466662
+          "asset_pv_shock": 16628966.2365,
+          "asset_pv_change": 284243.1324,
+          "surplus_change": 257848.7635,
+          "surplus_change_pct_liab": 0.01577566
         }
       }
     },
@@ -870,29 +884,71 @@
         "30Y": -50.0
       },
       "liability_pv_base": 16344723.1041,
-      "liability_pv_shock": 16380965.5906,
-      "liability_pv_change": 36242.4865,
+      "liability_pv_shock": 16319453.8086,
+      "liability_pv_change": -25269.2955,
       "portfolios": {
         "classical": {
-          "asset_pv_base": 16288864.3216,
-          "asset_pv_shock": 16792762.0654,
-          "asset_pv_change": 503897.7438,
-          "surplus_change": 467655.2573,
-          "surplus_change_pct_liab": 0.028612
+          "asset_pv_base": 16362938.226,
+          "asset_pv_shock": 16413679.7506,
+          "asset_pv_change": 50741.5246,
+          "surplus_change": 76010.82,
+          "surplus_change_pct_liab": 0.00465048
         },
         "curve_matched": {
           "asset_pv_base": 16344723.1041,
-          "asset_pv_shock": 16343344.3001,
-          "asset_pv_change": -1378.804,
-          "surplus_change": -37621.2906,
-          "surplus_change_pct_liab": -0.00230174
+          "asset_pv_shock": 16343584.9409,
+          "asset_pv_change": -1138.1632,
+          "surplus_change": 24131.1322,
+          "surplus_change_pct_liab": 0.00147639
         },
         "unimmunized": {
           "asset_pv_base": 16344723.1041,
-          "asset_pv_shock": 16066896.8137,
-          "asset_pv_change": -277826.2904,
-          "surplus_change": -314068.7769,
-          "surplus_change_pct_liab": -0.0192153
+          "asset_pv_shock": 16066901.3673,
+          "asset_pv_change": -277821.7369,
+          "surplus_change": -252552.4414,
+          "surplus_change_pct_liab": -0.01545162
+        }
+      }
+    },
+    {
+      "scenario_id": "butterfly_20y",
+      "label": "Butterfly (+50 bp at 20Y)",
+      "description": "Curvature shock: +50 bp at 20Y, none at 10Y and shorter or at 30Y, linear in between.",
+      "shifts_bp": {
+        "6M": 0.0,
+        "1Y": 0.0,
+        "2Y": 0.0,
+        "3Y": 0.0,
+        "5Y": 0.0,
+        "7Y": 0.0,
+        "10Y": 0.0,
+        "20Y": 50.0,
+        "30Y": 0.0
+      },
+      "liability_pv_base": 16344723.1041,
+      "liability_pv_shock": 15872736.8827,
+      "liability_pv_change": -471986.2214,
+      "portfolios": {
+        "classical": {
+          "asset_pv_base": 16362938.226,
+          "asset_pv_shock": 15862851.5755,
+          "asset_pv_change": -500086.6506,
+          "surplus_change": -28100.4292,
+          "surplus_change_pct_liab": -0.00171924
+        },
+        "curve_matched": {
+          "asset_pv_base": 16344723.1041,
+          "asset_pv_shock": 15871610.3574,
+          "asset_pv_change": -473112.7467,
+          "surplus_change": -1126.5253,
+          "surplus_change_pct_liab": -6.892e-05
+        },
+        "unimmunized": {
+          "asset_pv_base": 16344723.1041,
+          "asset_pv_shock": 16344723.1041,
+          "asset_pv_change": 0.0,
+          "surplus_change": 471986.2214,
+          "surplus_change_pct_liab": 0.02887698
         }
       }
     },
@@ -912,29 +968,29 @@
         "30Y": 186.0
       },
       "liability_pv_base": 16344723.1041,
-      "liability_pv_shock": 13314872.4868,
-      "liability_pv_change": -3029850.6173,
+      "liability_pv_shock": 13270124.0693,
+      "liability_pv_change": -3074599.0348,
       "portfolios": {
         "classical": {
-          "asset_pv_base": 16288864.3216,
-          "asset_pv_shock": 13463570.0876,
-          "asset_pv_change": -2825294.234,
-          "surplus_change": 204556.3833,
-          "surplus_change_pct_liab": 0.01251513
+          "asset_pv_base": 16362938.226,
+          "asset_pv_shock": 13365871.9151,
+          "asset_pv_change": -2997066.3109,
+          "surplus_change": 77532.7239,
+          "surplus_change_pct_liab": 0.00474359
         },
         "curve_matched": {
           "asset_pv_base": 16344723.1041,
-          "asset_pv_shock": 13311415.6974,
-          "asset_pv_change": -3033307.4067,
-          "surplus_change": -3456.7894,
-          "surplus_change_pct_liab": -0.00021149
+          "asset_pv_shock": 13320876.4775,
+          "asset_pv_change": -3023846.6266,
+          "surplus_change": 50752.4082,
+          "surplus_change_pct_liab": 0.00310512
         },
         "unimmunized": {
           "asset_pv_base": 16344723.1041,
-          "asset_pv_shock": 14493757.5246,
-          "asset_pv_change": -1850965.5795,
-          "surplus_change": 1178885.0378,
-          "surplus_change_pct_liab": 0.07212634
+          "asset_pv_shock": 14494913.4395,
+          "asset_pv_change": -1849809.6646,
+          "surplus_change": 1224789.3702,
+          "surplus_change_pct_liab": 0.07493485
         }
       }
     },
@@ -954,29 +1010,29 @@
         "30Y": 202.0
       },
       "liability_pv_base": 16344723.1041,
-      "liability_pv_shock": 13200385.9258,
-      "liability_pv_change": -3144337.1784,
+      "liability_pv_shock": 13164697.269,
+      "liability_pv_change": -3180025.8351,
       "portfolios": {
         "classical": {
-          "asset_pv_base": 16288864.3216,
-          "asset_pv_shock": 13373846.163,
-          "asset_pv_change": -2915018.1586,
-          "surplus_change": 229319.0198,
-          "surplus_change_pct_liab": 0.01403016
+          "asset_pv_base": 16362938.226,
+          "asset_pv_shock": 13256253.1185,
+          "asset_pv_change": -3106685.1075,
+          "surplus_change": 73340.7276,
+          "surplus_change_pct_liab": 0.00448712
         },
         "curve_matched": {
           "asset_pv_base": 16344723.1041,
-          "asset_pv_shock": 13191214.7121,
-          "asset_pv_change": -3153508.392,
-          "surplus_change": -9171.2136,
-          "surplus_change_pct_liab": -0.00056111
+          "asset_pv_shock": 13197446.2325,
+          "asset_pv_change": -3147276.8717,
+          "surplus_change": 32748.9635,
+          "surplus_change_pct_liab": 0.00200364
         },
         "unimmunized": {
           "asset_pv_base": 16344723.1041,
-          "asset_pv_shock": 14703619.9441,
-          "asset_pv_change": -1641103.16,
-          "surplus_change": 1503234.0183,
-          "surplus_change_pct_liab": 0.0919706
+          "asset_pv_shock": 14704860.3585,
+          "asset_pv_change": -1639862.7456,
+          "surplus_change": 1540163.0895,
+          "surplus_change_pct_liab": 0.09422999
         }
       }
     }
@@ -1015,6 +1071,7 @@
         "parallel_down_200bp": 0.0,
         "steepener_2s30s": 0.0,
         "flattener_2s30s": 0.0,
+        "butterfly_20y": 0.0,
         "hist_2022_to_max_inversion": 0.0,
         "hist_2022_to_2023_ye": 0.0
       },
@@ -1194,10 +1251,11 @@
       "surplus_change": {
         "parallel_up_200bp": 23460.9599,
         "parallel_down_200bp": -32645.4314,
-        "steepener_2s30s": 1368.723,
-        "flattener_2s30s": -2270.2789,
-        "hist_2022_to_max_inversion": 20331.0508,
-        "hist_2022_to_2023_ye": 22044.2119
+        "steepener_2s30s": 1555.5658,
+        "flattener_2s30s": -1528.0933,
+        "butterfly_20y": 5479.9671,
+        "hist_2022_to_max_inversion": 19577.4611,
+        "hist_2022_to_2023_ye": 20996.2644
       },
       "largest_surplus_change": -32645.4314,
       "min_surplus_after_shock": 91569.7068,

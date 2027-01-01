@@ -10,6 +10,7 @@ import pandas as pd
 
 from alm.config import (
     BUMP,
+    BUTTERFLY_TENOR,
     CURVE_LABELS,
     CURVE_TENORS,
     DAILY_CSV,
@@ -33,6 +34,7 @@ from alm.data import (
     curve_rows,
     load_par_dataset,
     par_vector,
+    summarize_par_dataset,
     write_par_dataset,
 )
 from alm.dedication import analyse_dedication
@@ -337,6 +339,11 @@ def _fmt_millions(val: float) -> str:
     return f"-${abs(m):.3f}M" if m < 0.0 else f"+${m:.3f}M"
 
 
+def _join_words(items: list[str]) -> str:
+    """Join two or more items as 'a, b and c'."""
+    return f"{', '.join(items[:-1])} and {items[-1]}"
+
+
 def build_template_context(
     metrics: dict[str, Any],
     data_quality: dict[str, Any] | None = None,
@@ -385,7 +392,28 @@ def build_template_context(
     )
     hist_shift = stress_by_id["hist_2022_to_max_inversion"]["shifts_bp"]
     config = liab["config"]
+    key_years = {label: label.removesuffix("Y") for label in liab["krd"]}
+    class_gaps = [
+        f"{classical['krd'][label] - liab['krd'][label]:+.3f} at {years}"
+        for label, years in key_years.items()
+    ]
+    missing_dates = (data_quality or {}).get("dates_missing_curve_tenors")
+    if missing_dates is None:
+        tenor_gaps = "Dates missing a curve tenor are left out."
+    elif not missing_dates:
+        tenor_gaps = "No tenor used by the curve is missing on any date."
+    else:
+        tenor_gaps = f"Dates left out for missing a curve tenor: {len(missing_dates):,}."
     return {
+        "KEY_RATE_YEARS": _join_words(list(key_years.values())),
+        "N_KEY_RATES": str(len(key_years)),
+        "BUTTERFLY_YEARS": f"{BUTTERFLY_TENOR:.0f}",
+        "N_STRESSES": str(len(metrics["stress_tests"])),
+        "CURVE_TENOR_GAPS": tenor_gaps,
+        "LIAB_KRD_LIST": _join_words([f"{liab['krd'][label]:.4f}" for label in key_years]),
+        "CLASS_KRD_GAPS": f"{_join_words(class_gaps)} years",
+        "STRESS_BFLY_CLASS": _s_chg("butterfly_20y", "classical"),
+        "STRESS_BFLY_CURVE": _s_chg("butterfly_20y", "curve_matched"),
         "LIAB_LEVEL_PAYMENT": f"${config['level_payment']:,.0f}",
         "LIAB_FIRST_YEAR": str(config["first_year"]),
         "LIAB_LAST_YEAR": str(config["last_year"]),
@@ -394,9 +422,9 @@ def build_template_context(
         "CURVE_WEIGHTS": curve_weights,
         "ZERO30_KRD_2Y": f"{assets_by_name['zero_30y']['krd']['2Y']:.3f}",
         "ZERO30_KRD_10Y": f"{assets_by_name['zero_30y']['krd']['10Y']:.3f}",
+        "ZERO30_KRD_20Y": f"{assets_by_name['zero_30y']['krd']['20Y']:.3f}",
         "CLASS_S_PLUS": _fmt_dollars(float(classical["flat_shift_plus_1bp_surplus"])),
         "CLASS_S_MINUS": _fmt_dollars(float(classical["flat_shift_minus_1bp_surplus"])),
-        "CLASS_KRD_30Y": f"{float(classical['krd']['30Y']):.4f}",
         "HIST_INV_SHIFT_2Y": f"{hist_shift['2Y']:+.0f} bp",
         "HIST_INV_SHIFT_10Y": f"{hist_shift['10Y']:+.0f} bp",
         "UNIMM_NAME": str(unimm["label"]),
@@ -426,10 +454,6 @@ def build_template_context(
         "LIAB_EFF_CONV": f"{float(liab['effective_convexity']):.2f}",
         "LIAB_KRD_SUM": f"{float(liab['krd_sum']):.4f} yr",
         "LIAB_KRD_DIFF": f"{float(liab['krd_vs_eff_dur_diff']):+.2e} yr",
-        "LIAB_KRD_2Y": f"{float(liab['krd']['2Y']):.4f}",
-        "LIAB_KRD_5Y": f"{float(liab['krd']['5Y']):.4f}",
-        "LIAB_KRD_10Y": f"{float(liab['krd']['10Y']):.4f}",
-        "LIAB_KRD_30Y": f"{float(liab['krd']['30Y']):.4f}",
         "CLASS_PV_REL_ERR": f"{float(classical['pv_rel_error']):.2e}",
         "CLASS_DUR_REL_ERR": f"{float(classical['duration_rel_error']):.2e}",
         "CLASS_CONV": f"{float(classical['convexity_assets']):.2f}",
@@ -524,6 +548,21 @@ def write_json_deterministic(data: dict[str, Any], path: Path) -> None:
     path.write_text(payload, encoding="utf-8", newline="\n")
 
 
+def _quality_without_raw_files(frame: pd.DataFrame, path: Path) -> dict[str, Any]:
+    """Data quality report when only the committed CSV is available.
+
+    The saved report is kept while every figure that can be recomputed from the CSV still agrees
+    with it (it also records what only the raw files show); otherwise it is replaced.
+    """
+    summary = summarize_par_dataset(frame)
+    if path.exists():
+        saved = json.loads(path.read_text(encoding="utf-8"))
+        if all(saved.get(key) == value for key, value in summary.items()):
+            return saved
+    write_json_deterministic(summary, path)
+    return summary
+
+
 def run_full_pipeline(
     raw_dir: Path = DATA_RAW,
     processed_csv: Path = PROCESSED_CSV,
@@ -535,7 +574,6 @@ def run_full_pipeline(
 ) -> dict[str, Any]:
     """Run the full deterministic ALM pipeline from raw CSVs (or processed CSV) to artifacts."""
     np.random.seed(SEED)
-    data_quality: dict[str, Any] | None = None
 
     if all((raw_dir / f"par_yield_{year}.csv").exists() for year in YEARS):
         frame, data_quality = build_par_dataset(raw_dir, YEARS)
@@ -543,8 +581,7 @@ def run_full_pipeline(
         write_json_deterministic(data_quality, data_quality_json)
     else:
         frame = load_par_dataset(processed_csv)
-        if data_quality_json.exists():
-            data_quality = json.loads(data_quality_json.read_text(encoding="utf-8"))
+        data_quality = _quality_without_raw_files(frame, data_quality_json)
 
     daily_df = build_daily_curve_table(frame)
     daily_csv.parent.mkdir(parents=True, exist_ok=True)

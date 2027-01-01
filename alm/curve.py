@@ -192,6 +192,27 @@ def bootstrap_curve(
     )
 
 
+def shift_curve(
+    curve: BootstrappedCurve, shifts: Sequence[float] | np.ndarray
+) -> BootstrappedCurve:
+    """Add a par-yield shock to a curve and re-bootstrap it.
+
+    `shifts` (decimals) are given at curve.input_tenors and are linear in maturity between them.
+    They are added to the half-year par grid, as the key rate bumps are. PCHIP is not re-run on the
+    shocked quotes: it is nonlinear, so re-running it moves unquoted maturities by amounts that
+    neither the stated shock nor the key rate durations describe.
+    """
+    delta = np.asarray(shifts, dtype=float)
+    if delta.shape != curve.input_tenors.shape:
+        raise ValueError("shifts must have one value per input tenor")
+    return bootstrap_from_par_grid(
+        curve.par_yields + np.interp(curve.maturities, curve.input_tenors, delta),
+        maturities=curve.maturities,
+        input_tenors=curve.input_tenors,
+        input_par_yields=curve.input_par_yields + delta,
+    )
+
+
 def validate_dataset_curves(frame: pd.DataFrame) -> dict:
     """Bootstrap every complete date in the dataset and report any non-positive DF exceptions."""
     failures: list[dict[str, str]] = []

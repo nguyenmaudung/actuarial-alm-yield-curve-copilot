@@ -63,15 +63,20 @@ par repricing and whether key rate durations sum to effective duration.
    with a shape-preserving cubic (PCHIP) to every half year up to 30 years, then solved for discount
    factors, spot rates and 6-month forwards.
 2. **Risk.** Exam FM flat-yield duration and convexity, effective duration and convexity from 1 bp
-   shifts of the par curve with full re-bootstrapping, and key rate durations at 2, 5, 10 and 30 years.
+   shifts of the par curve with full re-bootstrapping, and key rate durations at {{KEY_RATE_YEARS}}
+   years.
 3. **Liability.** {{LIAB_LEVEL_PAYMENT}} a year in years {{LIAB_FIRST_YEAR}}-{{LIAB_LAST_YEAR}}, plus
    {{LIAB_LUMP_SUM}} in year {{LIAB_LUMP_YEAR}}. It is an illustrative schedule, not company data.
 4. **Immunization.** Classical Redington at one flat yield, and a KRD-optimized portfolio that
    matches present value and effective duration on the curve and minimizes the key rate duration
    mismatch.
-   The resulting weights are {{CURVE_WEIGHTS}}.
-5. **Stress tests.** Parallel shifts, steepener, flattener, and two historical moves that the code
-   finds in the data (the deepest 2s10s inversion was {{MOST_INV_DATE}}, {{MOST_INV_SPREAD_BP}}).
+   The KRD-optimized weights are {{CURVE_WEIGHTS}}.
+   Redington's three conditions allow many portfolios; the one used has the smallest convexity
+   allowed, {{CLASS_CONV_RATIO}} the liability's, and is then the most diversified.
+5. **Stress tests.** Parallel shifts, steepener, flattener, a {{BUTTERFLY_YEARS}}-year butterfly, and
+   two historical moves that the code finds in the data (the deepest 2s10s inversion was
+   {{MOST_INV_DATE}}, {{MOST_INV_SPREAD_BP}}). Every shock is set at the quoted tenors, linear in
+   between, and added to the interpolated par curve, as the key rate bumps are.
 6. **Governed copilot.** A local BM25 + TF-IDF retriever over short summaries of ASOP 23, 41 and 56,
    the CAS AI Primer and Redington theory. The default mode needs no API key and writes no free-form
    prose. It shows the locked numbers and the most relevant passages. An optional LLM mode adds numeric
@@ -91,12 +96,12 @@ liability. A linear program finds the cheapest such set.
 |---|---|---|
 | Cost today | {{DED_ZERO_COST}} | {{DED_CPN_COST}} |
 | Above the liability's present value | {{DED_ZERO_PREMIUM}} | {{DED_CPN_PREMIUM}} ({{DED_CPN_PREMIUM_PCT}}) |
-| Largest surplus change in the six stresses | {{DED_ZERO_WORST}} | {{DED_CPN_WORST}} |
+| Largest surplus change in the {{N_STRESSES}} stresses | {{DED_ZERO_WORST}} | {{DED_CPN_WORST}} |
 
 Neither needs rebalancing or a view on rates. With coupon bonds, mid-year coupons wait six
-months at zero interest (up to {{DED_CPN_PEAK_CASH}}), and the extra cost is exactly the
-interest that cash does not earn. The match equals the Exam FM method of working back from the
-longest bond.
+months at zero interest (up to {{DED_CPN_PEAK_CASH}}), and the extra cost is the present value of
+the forward interest that cash does not earn. The match equals the Exam FM method of working back
+from the longest bond.
 
 ![Cash-flow matching](reports/figures/cashflow_match.png)
 
@@ -118,14 +123,17 @@ python -m scripts.build_site
 U.S. Department of the Treasury,
 [Daily Treasury Par Yield Curve Rates](https://home.treasury.gov/resource-center/data-chart-center/interest-rates/TextView?type=daily_treasury_yield_curve),
 {{FIRST_DATE}} to {{LAST_DATE}}. The 4-month rate is blank on {{MISSING_4M_COUNT}} dates and the
-1.5-month rate on {{MISSING_15M_COUNT}} dates. Neither tenor is used. No tenor used by the curve is
-missing on any date.
+1.5-month rate on {{MISSING_15M_COUNT}} dates. Neither tenor is used. {{CURVE_TENOR_GAPS}}
 
 ## Limitations
 
-- The classical portfolio matches present value at a single flat yield. On the bootstrapped curve it
-  starts {{CLASS_CURVE_SURPLUS}} ({{CLASS_CURVE_SURPLUS_PCT}} of the liability) from fully funded.
-  Stress figures are changes from each portfolio's own starting point.
+- The classical portfolio matches present value at a single flat yield. On the bootstrapped curve its
+  starting surplus is {{CLASS_CURVE_SURPLUS}} ({{CLASS_CURVE_SURPLUS_PCT}} of the liability), not
+  zero. Stress figures are changes from each portfolio's own starting point.
+- Other portfolios meet the same three Redington conditions and react differently to twists, so the
+  classical column describes one of them.
+- Shocks are linear in maturity between quoted tenors. A move with a kink between two quotes is not
+  tested.
 - An exact key rate match is not possible with long-only holdings of these instruments, so the
   KRD-optimized portfolio keeps a mismatch. The smallest achievable total mismatch is
   {{CURVE_MIN_L1}}.

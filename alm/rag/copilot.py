@@ -1,7 +1,6 @@
 """Governed ALM copilot: deterministic template synthesis, optional screened LLM, audit log."""
 
 import hashlib
-import ipaddress
 import json
 import math
 import re
@@ -12,10 +11,10 @@ from http.client import HTTPException
 from pathlib import Path
 from typing import Any
 from urllib import error as urllib_error
-from urllib import parse as urllib_parse
 from urllib import request as urllib_request
 
 from alm.config import AUDIT_LOG
+from alm.rag.endpoint import api_base_problem, open_public
 from alm.rag.retriever import HybridRetriever, RetrievedChunk
 
 URL_RE = re.compile(r"https?://\S+")
@@ -70,10 +69,12 @@ def _add_numeric_forms(val: float, allowed: set[float]) -> None:
         pct = val * 100.0
         bp = val * 10_000.0
         allowed.update((pct, abs(pct), bp, abs(bp)))
-    if abs(val) >= 1_000.0:
+    if abs(val) >= 100.0:  # amounts are published to three decimals of a million
         millions = val / 1_000_000.0
+        allowed.update((millions, abs(millions)))
+    if abs(val) >= 1_000.0:
         thousands = val / 1_000.0
-        allowed.update((millions, abs(millions), thousands, abs(thousands)))
+        allowed.update((thousands, abs(thousands)))
 
 
 def _walk_payload_numbers(obj: Any, allowed: set[float]) -> None:
@@ -182,10 +183,11 @@ def _format_scalar(key: str, value: Any) -> str:
         lower_k = key.lower()
         if "bp" in lower_k:
             return f"{value:+.2f} bp"
+        tiny = 0.0 < abs(value) < 1e-4
+        if "rel_error" in lower_k and tiny:
+            return f"{value:.2e}"
         if any(tag in lower_k for tag in ("pct", "rate", "yield", "irr", "weight", "rel_error")):
-            if abs(value) < 1e-4 and value != 0.0:
-                return f"{value:.2e}"
-            return f"{value * 100.0:.2f}%"
+            return f"{value * 100.0:.{4 if tiny else 2}f}%"
         if any(tag in lower_k for tag in ("pv", "surplus", "cashflow", "payment", "lump")):
             return f"-${abs(value):,.2f}" if value < 0.0 else f"${value:,.2f}"
         return f"{value:.4f}"
@@ -304,32 +306,6 @@ def render_template_answer(
     return "\n".join(lines)
 
 
-def api_base_problem(api_base: str) -> str | None:
-    """Why an endpoint is refused, or None. The app is public, so only public https is allowed."""
-    parts = urllib_parse.urlsplit(api_base.strip())
-    host = (parts.hostname or "").lower()
-    if parts.scheme != "https" or not host:
-        return "the API base URL must start with https://"
-    if host == "localhost" or host.endswith((".localhost", ".local", ".internal")):
-        return "local and internal hosts are not allowed"
-    try:
-        address = ipaddress.ip_address(host)
-    except ValueError:
-        return None if "." in host else "local and internal hosts are not allowed"
-    return None if address.is_global else "private network addresses are not allowed"
-
-
-class _NoRedirect(urllib_request.HTTPRedirectHandler):
-    """Refuse redirects: a checked public endpoint must not forward the call elsewhere."""
-
-    def redirect_request(self, req, fp, code, msg, headers, newurl):  # noqa: ANN001
-        return None
-
-
-def _open_without_redirects(req: urllib_request.Request, timeout: float) -> Any:
-    return urllib_request.build_opener(_NoRedirect).open(req, timeout=timeout)
-
-
 def _call_openai_compatible(
     query: str,
     payload: Mapping[str, Any],
@@ -366,7 +342,7 @@ def _call_openai_compatible(
         }
     ).encode("utf-8")
 
-    endpoint = f"{api_base.rstrip('/')}/chat/completions"
+    endpoint = f"{api_base.strip().rstrip('/')}/chat/completions"
     req = urllib_request.Request(
         endpoint,
         data=body,
@@ -376,7 +352,7 @@ def _call_openai_compatible(
         },
         method="POST",
     )
-    opener = _open_without_redirects if http_opener is None else http_opener
+    opener = open_public if http_opener is None else http_opener
     with opener(req, timeout=30) as resp:
         raw_bytes = resp.read()
     parsed = json.loads(raw_bytes.decode("utf-8"))

@@ -21,6 +21,25 @@ def read_raw_year(path: Path) -> pd.DataFrame:
     return frame.reindex(columns=["date", *ALL_TENOR_LABELS])
 
 
+def summarize_par_dataset(frame: pd.DataFrame) -> dict:
+    """Source, coverage and blank tenors of a merged table of decimal yields."""
+    curve_missing = frame[list(CURVE_LABELS)].isna().any(axis=1)
+    return {
+        "source": "U.S. Department of the Treasury, Daily Treasury Par Yield Curve Rates",
+        "rows_merged": int(len(frame)),
+        "first_date": frame["date"].min().strftime("%Y-%m-%d"),
+        "last_date": frame["date"].max().strftime("%Y-%m-%d"),
+        "missing_values_by_column": {
+            col: int(frame[col].isna().sum()) for col in ALL_TENOR_LABELS
+        },
+        "dates_missing_curve_tenors": frame.loc[curve_missing, "date"]
+        .dt.strftime("%Y-%m-%d")
+        .tolist(),
+        "min_yield_curve_tenors": float(np.nanmin(frame[list(CURVE_LABELS)].to_numpy())),
+        "max_yield_curve_tenors": float(np.nanmax(frame[list(CURVE_LABELS)].to_numpy())),
+    }
+
+
 def build_par_dataset(raw_dir: Path, years: Sequence[int]) -> tuple[pd.DataFrame, dict]:
     """Merge yearly files into one ascending table of decimal yields plus a quality report."""
     frames: list[pd.DataFrame] = []
@@ -36,22 +55,14 @@ def build_par_dataset(raw_dir: Path, years: Sequence[int]) -> tuple[pd.DataFrame
     yields = merged[list(ALL_TENOR_LABELS)].astype(float)
     merged[list(ALL_TENOR_LABELS)] = (yields / 100.0).round(6)
 
-    curve_missing = merged[list(CURVE_LABELS)].isna().any(axis=1)
+    summary = summarize_par_dataset(merged)
+    # Row counts per download and duplicates can only be seen in the raw files.
     report = {
-        "source": "U.S. Department of the Treasury, Daily Treasury Par Yield Curve Rates",
+        "source": summary.pop("source"),
         "rows_per_file": rows_per_file,
-        "rows_merged": int(len(merged)),
+        "rows_merged": summary.pop("rows_merged"),
         "duplicate_dates_removed": duplicate_dates,
-        "first_date": merged["date"].min().strftime("%Y-%m-%d"),
-        "last_date": merged["date"].max().strftime("%Y-%m-%d"),
-        "missing_values_by_column": {
-            col: int(merged[col].isna().sum()) for col in ALL_TENOR_LABELS
-        },
-        "dates_missing_curve_tenors": merged.loc[curve_missing, "date"]
-        .dt.strftime("%Y-%m-%d")
-        .tolist(),
-        "min_yield_curve_tenors": float(np.nanmin(merged[list(CURVE_LABELS)].to_numpy())),
-        "max_yield_curve_tenors": float(np.nanmax(merged[list(CURVE_LABELS)].to_numpy())),
+        **summary,
     }
     return merged, report
 

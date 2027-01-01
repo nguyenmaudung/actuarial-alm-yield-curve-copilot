@@ -40,10 +40,10 @@ management.
 ## Curve-Based Effective Duration and Key-Rate Duration Optimization
 
 Curve-based immunization replaces flat-yield approximations with a bootstrapped discount curve and
-measures risk via small par-curve bumps with full re-bootstrapping. Effective duration and
-effective convexity capture sensitivity to parallel par-curve moves, while key-rate durations
-(such as 2Y, 5Y, 10Y, and 30Y) decompose sensitivity across localized piecewise-linear shifts whose
-weights sum to one at every maturity, ensuring the sum of key-rate durations matches effective
-duration. Matching present value and effective duration while minimizing key-rate duration mismatch
-aligns asset cash-flow timing more closely with liabilities and reduces surplus volatility under
+measures risk via small par-curve bumps with full re-bootstrapping. Effective duration and effective
+convexity capture sensitivity to parallel par-curve moves, while key-rate durations (such as 2Y, 5Y,
+10Y, 20Y, and 30Y) decompose sensitivity across localized piecewise-linear shifts whose weights sum
+to one at every maturity, ensuring the sum of key-rate durations matches effective duration.
+Matching present value and effective duration while minimizing key-rate duration mismatch aligns
+asset cash-flow timing more closely with liabilities and reduces surplus volatility under
 steepeners, flatteners, and historical non-parallel shocks.

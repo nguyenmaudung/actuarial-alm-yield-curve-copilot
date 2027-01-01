@@ -30,28 +30,30 @@ it reflects how spot rates at each maturity actually respond.
 
 **4. State Redington's conditions. Do they guarantee there is no loss?**
 Present values equal, durations equal, asset convexity greater than liability convexity. They
-guarantee a non-negative surplus only for small parallel shifts of a flat curve. Here the classical
-portfolio has {{CLASS_CONV_RATIO}} the liability's convexity and earns {{CLASS_S_PLUS}} for +1 bp and
-{{CLASS_S_MINUS}} for -1 bp, yet changes {{STRESS_STEEP_CLASS}} in a steepener.
+guarantee a non-negative surplus only for small parallel shifts of a flat curve. Many portfolios
+meet them; this one has the least convexity allowed, {{CLASS_CONV_RATIO}} the liability's, and is
+then the most diversified, because excess convexity here means exposure to twists. It earns
+{{CLASS_S_PLUS}} for +1 bp and {{CLASS_S_MINUS}} for -1 bp, yet changes {{STRESS_STEEP_CLASS}} in a
+steepener.
 
-**5. Why does the classical portfolio start with a deficit?**
+**5. Why is the classical portfolio's surplus not zero on the curve?**
 It matches present value at one flat yield ({{LIAB_IRR_PCT}}). Assets and liability have different
 cash flow timing, so valuing each on the real curve gives a gap of {{CLASS_CURVE_SURPLUS}}. A
 flat-yield match is not a market-value match.
 
 **6. What do key rate durations add?**
-They split duration by curve segment. The liability's are {{LIAB_KRD_2Y}}, {{LIAB_KRD_5Y}},
-{{LIAB_KRD_10Y}} and {{LIAB_KRD_30Y}} at 2, 5, 10 and 30 years. The classical portfolio carries
-{{CLASS_KRD_30Y}} at 30 years, which is why a steepener hurts it although its total duration matches.
+They split duration by curve segment. At {{KEY_RATE_YEARS}} years the liability's are
+{{LIAB_KRD_LIST}}. The classical portfolio's gaps against them are {{CLASS_KRD_GAPS}}, so twists
+move its surplus although total duration matches.
 
 **7. Why do the key rate durations add up to effective duration?**
-The bump weights at each maturity sum to one, so the four bumps together are one parallel bump. The
-difference here is {{LIAB_KRD_DIFF}}.
+The bump weights at each maturity sum to one, so the {{N_KEY_RATES}} bumps together are one parallel
+bump. The difference here is {{LIAB_KRD_DIFF}}.
 
 **8. Why can a zero-coupon bond have a negative key rate duration?**
 These are par-curve bumps. Raise short par yields and hold the 30-year par yield fixed, and the
-30-year spot rate must fall, so the long zero gains. The 30-year zero has {{ZERO30_KRD_2Y}} at 2 years
-and {{ZERO30_KRD_10Y}} at 10 years.
+30-year spot rate must fall, so the long zero gains. The 30-year zero has {{ZERO30_KRD_2Y}} at 2
+years, {{ZERO30_KRD_10Y}} at 10 and {{ZERO30_KRD_20Y}} at 20.
 
 **9. Why does the KRD-optimized portfolio still have a key rate mismatch?**
 Holdings cannot be negative. The smallest total absolute mismatch that a linear program finds for
@@ -95,13 +97,27 @@ how the curve moves, but it needs a bond for every date. Here the zero-coupon ma
 built for.
 
 **16. Build the coupon-bond match by hand.**
-Start with the last year: hold enough of the longest bond that its final coupon and principal
-cover that payment. Move back one year, subtract the coupons already arriving from longer bonds,
-and cover the rest with that year's bond. Repeat to year 1.
+Start with the last year: hold enough of the longest bond that both of its final-year coupons (the
+mid-year one waits at zero interest) and its principal cover that payment. Move back one year,
+subtract the coupons already arriving from longer bonds, and cover the rest with that year's bond.
+Repeat to year 1.
 
 **17. Why does the coupon match cost more than the present value?**
 Half-year coupons wait six months at zero interest. The extra cost equals the sum of each
 balance times the fall in the discount factor to the next date.
+
+**18. How is a stress applied, and why not re-interpolate the shocked quotes?**
+A shock is set at the quoted tenors, taken as linear in between, and added to the interpolated par
+curve, which is also how key rate bumps are built. Re-running PCHIP on shocked quotes is nonlinear:
+it moved unquoted maturities by amounts that no key rate duration described, enough to turn the
+sign of the flattener results. Now small shocks agree with the key rate durations to first order,
+and a test checks it.
+
+**19. Why a 20-year key rate?**
+The curve takes a 20-year quote and the liability has much of its duration around it. Without that
+key rate a 20-year par bond looked like half 10-year and half 30-year exposure, so curvature at 20
+years could not be seen. Under the butterfly scenario the classical portfolio changes
+{{STRESS_BFLY_CLASS}} and the KRD-optimized one {{STRESS_BFLY_CURVE}}.
 
 ## Formulas
 
@@ -112,5 +128,7 @@ balance times the fall in the discount factor to the next date.
 - Convexity = sum t * (t + 0.5) * CF_t * v^(2t) / (P * (1 + y/2)^2).
 - Effective duration = (P(-h) - P(+h)) / (2 * P * h). Effective convexity =
   (P(+h) + P(-h) - 2P) / (P * h^2), with h = 1 bp.
+- Shock: par'(t) = par(t) + s(t), with s linear between the shifts at the quoted tenors. A key rate
+  duration uses s = h * w_k, where the weights w_k sum to one at every maturity.
 - Redington: PV_A = PV_L, D_A = D_L, C_A > C_L.
 - Dedication: minimize sum x_j P_j subject to cumulative bond cash >= cumulative payments.

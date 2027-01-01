@@ -292,7 +292,15 @@ def _render_custom_shock(metrics: dict[str, Any], metrics_path: Path) -> None:
         step=25,
         key="shock_twist",
     )
-    shock = _custom_shock(str(metrics_path), parallel_bp, twist_bp)
+    try:
+        shock = _custom_shock(str(metrics_path), parallel_bp, twist_bp)
+    except ValueError:
+        # A very high, steep par curve has no positive discount factor at long maturities.
+        st.warning(
+            "This shock cannot be priced: the shocked par curve implies a negative discount "
+            "factor at long maturities. Reduce the parallel shift or the twist."
+        )
+        return
     columns = [*st.columns(2), *st.columns(2)]  # two rows, so portfolio names are not cut off
     columns[0].metric("Liability PV change", _millions(shock["liability_pv_change"]))
     for column, key in zip(columns[1:], PORTFOLIO_KEYS, strict=True):
@@ -451,7 +459,7 @@ def _render_immunization_and_stress_tab(metrics: dict[str, Any], metrics_path: P
     )
     ui.chart(impact, "Surplus change by shock", "Scenario", "Change ($ millions)", "%{y:$.3f}M")
 
-    shifts = ("2Y", "10Y", "30Y")
+    shifts = ("2Y", "10Y", "20Y", "30Y")
     results = pd.DataFrame(
         [
             {

@@ -22,8 +22,8 @@ If the hosted Streamlit app is asleep, use its wake-up button.
 | Effective duration / sum of key rate durations | 10.2892 yr / 10.2892 yr |
 | Surplus change, -200 bp: un-immunized (5Y par bond) | -$2.365M |
 | Surplus change, -200 bp: KRD-optimized portfolio | +$0.008M |
-| Surplus change, 2s30s steepener: classical Redington | -$0.511M |
-| Surplus change, 2s30s steepener: KRD-optimized portfolio | -$0.040M |
+| Surplus change, 2s30s steepener: classical Redington | -$0.073M |
+| Surplus change, 2s30s steepener: KRD-optimized portfolio | -$0.022M |
 
 The Redington portfolio meets the classical conditions at a flat yield but loses surplus when
 the curve steepens. The KRD-optimized portfolio keeps its key rate duration (KRD) mismatch small,
@@ -63,15 +63,20 @@ par repricing and whether key rate durations sum to effective duration.
    with a shape-preserving cubic (PCHIP) to every half year up to 30 years, then solved for discount
    factors, spot rates and 6-month forwards.
 2. **Risk.** Exam FM flat-yield duration and convexity, effective duration and convexity from 1 bp
-   shifts of the par curve with full re-bootstrapping, and key rate durations at 2, 5, 10 and 30 years.
+   shifts of the par curve with full re-bootstrapping, and key rate durations at 2, 5, 10, 20 and 30
+   years.
 3. **Liability.** $1,000,000 a year in years 1-20, plus
    $10,000,000 in year 15. It is an illustrative schedule, not company data.
 4. **Immunization.** Classical Redington at one flat yield, and a KRD-optimized portfolio that
    matches present value and effective duration on the curve and minimizes the key rate duration
    mismatch.
-   The resulting weights are 50.1% 20Y par bond, 36.6% 10Y zero, 12.4% 5Y zero, 0.9% 2Y zero.
-5. **Stress tests.** Parallel shifts, steepener, flattener, and two historical moves that the code
-   finds in the data (the deepest 2s10s inversion was 2023-07-03, -108 bp).
+   The KRD-optimized weights are 48.7% 20Y par bond, 37.5% 10Y zero, 12.3% 5Y zero, 0.9% 2Y zero, 0.6% 30Y par bond.
+   Redington's three conditions allow many portfolios; the one used has the smallest convexity
+   allowed, 1.0500x the liability's, and is then the most diversified.
+5. **Stress tests.** Parallel shifts, steepener, flattener, a 20-year butterfly, and
+   two historical moves that the code finds in the data (the deepest 2s10s inversion was
+   2023-07-03, -108 bp). Every shock is set at the quoted tenors, linear in
+   between, and added to the interpolated par curve, as the key rate bumps are.
 6. **Governed copilot.** A local BM25 + TF-IDF retriever over short summaries of ASOP 23, 41 and 56,
    the CAS AI Primer and Redington theory. The default mode needs no API key and writes no free-form
    prose. It shows the locked numbers and the most relevant passages. An optional LLM mode adds numeric
@@ -80,12 +85,13 @@ par repricing and whether key rate durations sum to effective duration.
 
 | Scenario (surplus change) | Classical Redington | KRD-optimized | Un-immunized |
 |---|---|---|---|
-| Parallel +200 bp | +$0.182M | +$0.001M | +$1.589M |
-| Parallel -200 bp | +$0.137M | +$0.008M | -$2.365M |
-| Steepener (-50/+50 bp 2s30s) | -$0.511M | -$0.040M | +$0.240M |
-| Flattener (+50/-50 bp 2s30s) | +$0.468M | -$0.038M | -$0.314M |
-| Historical 2022-01-03 to 2023-07-03 (max 2s10s inv.) | +$0.205M | -$0.003M | +$1.179M |
-| Historical 2022-01-03 to 2023-12-29 (2023 year-end) | +$0.229M | -$0.009M | +$1.503M |
+| Parallel +200 bp | +$0.035M | +$0.001M | +$1.589M |
+| Parallel -200 bp | +$0.002M | +$0.008M | -$2.365M |
+| Steepener (-50/+50 bp 2s30s) | -$0.073M | -$0.022M | +$0.258M |
+| Flattener (+50/-50 bp 2s30s) | +$0.076M | +$0.024M | -$0.253M |
+| Butterfly (+50 bp at 20Y) | -$0.028M | -$0.001M | +$0.472M |
+| Historical 2022-01-03 to 2023-07-03 (max 2s10s inv.) | +$0.078M | +$0.051M | +$1.225M |
+| Historical 2022-01-03 to 2023-12-29 (2023 year-end) | +$0.073M | +$0.033M | +$1.540M |
 
 ## Immunize, or match the cash flows?
 
@@ -96,12 +102,12 @@ liability. A linear program finds the cheapest such set.
 |---|---|---|
 | Cost today | $16,344,723.10 | $16,468,938.24 |
 | Above the liability's present value | $0.00 | $124,215.14 (0.76%) |
-| Largest surplus change in the six stresses | +$0.000M | -$0.033M |
+| Largest surplus change in the 7 stresses | +$0.000M | -$0.033M |
 
 Neither needs rebalancing or a view on rates. With coupon bonds, mid-year coupons wait six
-months at zero interest (up to $449,040.86), and the extra cost is exactly the
-interest that cash does not earn. The match equals the Exam FM method of working back from the
-longest bond.
+months at zero interest (up to $449,040.86), and the extra cost is the present value of
+the forward interest that cash does not earn. The match equals the Exam FM method of working back
+from the longest bond.
 
 ![Cash-flow matching](reports/figures/cashflow_match.png)
 
@@ -123,17 +129,20 @@ python -m scripts.build_site
 U.S. Department of the Treasury,
 [Daily Treasury Par Yield Curve Rates](https://home.treasury.gov/resource-center/data-chart-center/interest-rates/TextView?type=daily_treasury_yield_curve),
 2022-01-03 to 2026-12-31. The 4-month rate is blank on 199 dates and the
-1.5-month rate on 780 dates. Neither tenor is used. No tenor used by the curve is
-missing on any date.
+1.5-month rate on 780 dates. Neither tenor is used. No tenor used by the curve is missing on any date.
 
 ## Limitations
 
-- The classical portfolio matches present value at a single flat yield. On the bootstrapped curve it
-  starts -$55,858.78 (-0.34% of the liability) from fully funded.
-  Stress figures are changes from each portfolio's own starting point.
+- The classical portfolio matches present value at a single flat yield. On the bootstrapped curve its
+  starting surplus is $18,215.12 (+0.11% of the liability), not
+  zero. Stress figures are changes from each portfolio's own starting point.
+- Other portfolios meet the same three Redington conditions and react differently to twists, so the
+  classical column describes one of them.
+- Shocks are linear in maturity between quoted tenors. A move with a kink between two quotes is not
+  tested.
 - An exact key rate match is not possible with long-only holdings of these instruments, so the
   KRD-optimized portfolio keeps a mismatch. The smallest achievable total mismatch is
-  0.3432 yr.
+  0.3685 yr.
 - The liability's cash flows do not depend on interest rates. The study excludes lapses, options or mortality.
 - Assets are hypothetical Treasury-style zeros and par bonds priced off the same curve. No spreads,
   transaction costs, taxes or rebalancing. Immunization is measured at one instant.

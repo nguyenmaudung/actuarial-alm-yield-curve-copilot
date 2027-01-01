@@ -2,7 +2,7 @@
 
 Includes Macaulay/modified duration and convexity at a nominal semiannual yield i^(2),
 effective duration and effective convexity via +/-1 bp parallel par-curve re-bootstrapping,
-and key rate durations (2Y, 5Y, 10Y, 30Y) with piecewise-linear par-curve weights summing
+and key rate durations (2Y, 5Y, 10Y, 20Y, 30Y) with piecewise-linear par-curve weights summing
 to 1 at every maturity.
 """
 

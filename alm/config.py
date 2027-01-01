@@ -54,8 +54,8 @@ CURVE_LABELS: tuple[str, ...] = ("6M", "1Y", "2Y", "3Y", "5Y", "7Y", "10Y", "20Y
 GRID_STEP = 0.5
 MAX_MATURITY = 30.0
 
-KEY_RATE_TENORS: tuple[float, ...] = (2.0, 5.0, 10.0, 30.0)
-KEY_RATE_LABELS: tuple[str, ...] = ("2Y", "5Y", "10Y", "30Y")
+KEY_RATE_TENORS: tuple[float, ...] = (2.0, 5.0, 10.0, 20.0, 30.0)
+KEY_RATE_LABELS: tuple[str, ...] = ("2Y", "5Y", "10Y", "20Y", "30Y")
 BUMP = 1e-4  # one basis point, used for effective duration/convexity and key rate durations
 
 
@@ -81,6 +81,8 @@ PARALLEL_SHIFT_BP = 200.0
 TWIST_SHORT_TENOR = 2.0
 TWIST_LONG_TENOR = 30.0
 TWIST_BP = 50.0  # steepener: short -TWIST_BP, long +TWIST_BP; flattener is the mirror image
+BUTTERFLY_TENOR = 20.0  # curvature shock: this quote moves, its neighbouring quotes do not
+BUTTERFLY_BP = 50.0
 HISTORICAL_START = "2022-01-03"
 HISTORICAL_YEAR_END = 2023
 

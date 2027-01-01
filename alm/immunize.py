@@ -10,6 +10,8 @@ from scipy.optimize import linprog, minimize
 from alm.config import (
     ASSET_MATURITIES,
     BUMP,
+    BUTTERFLY_BP,
+    BUTTERFLY_TENOR,
     CONVEXITY_MARGIN,
     CURVE_LABELS,
     CURVE_TENORS,
@@ -26,7 +28,7 @@ from alm.config import (
     UNIMMUNIZED_ASSET,
     LiabilityConfig,
 )
-from alm.curve import BootstrappedCurve, bootstrap_curve
+from alm.curve import BootstrappedCurve, shift_curve
 from alm.data import par_vector
 from alm.risk import (
     CashFlowSchedule,
@@ -78,7 +80,7 @@ class PortfolioSolution:
 
 @dataclass(frozen=True)
 class StressScenario:
-    """Named par-curve shock defined on CURVE_TENORS (in decimals)."""
+    """Named par-curve shock given at CURVE_TENORS (in decimals), linear in between."""
 
     scenario_id: str
     label: str
@@ -159,6 +161,10 @@ def solve_classical_redington(
 
     Enforces non-negative holdings, PV_A = PV_L, ModDur_A = ModDur_L, and
     Conv_A >= (1 + convexity_margin) * Conv_L with relative residuals <= 1e-6.
+
+    The conditions leave many solutions. Excess convexity is exposure to curve twists, so the
+    least convexity that meets them is required first; among the portfolios that reach it, the
+    most diversified (smallest sum of squared weights) is taken.
     """
     liab_flat: FlatYieldMetrics = flat_yield_metrics(liability, flat_yield)
     asset_flats = [flat_yield_metrics(a.schedule, flat_yield) for a in assets]
@@ -171,7 +177,7 @@ def solve_classical_redington(
     target_dur = liab_flat.modified_duration
     target_conv = (1.0 + convexity_margin) * liab_flat.convexity
 
-    # Stage 1: Exact HiGHS LP finds a strictly feasible vertex with minimal excess convexity.
+    # Stage 1: HiGHS LP finds the least asset convexity that meets all three conditions.
     a_eq = np.vstack([np.ones(n, dtype=float), durs])
     b_eq = np.array([1.0, target_dur], dtype=float)
     a_ub = np.array([-convs], dtype=float)
@@ -189,8 +195,9 @@ def solve_classical_redington(
     if not lp_res.success or lp_res.x is None:
         raise ValueError(f"Classical Redington LP infeasible: {lp_res.message}")
     p_lp = np.maximum(np.asarray(lp_res.x, dtype=float), 0.0)
+    min_conv = float(np.dot(convs, p_lp))
 
-    # Stage 2: Smooth L2-norm minimization via SLSQP warm-started from LP for diversification.
+    # Stage 2: diversify without giving up any of that minimum (convexity is held at it).
     def obj(p: np.ndarray) -> float:
         return 0.5 * float(np.dot(p, p))
 
@@ -209,9 +216,9 @@ def solve_classical_redington(
             "jac": lambda _p: durs / target_dur,
         },
         {
-            "type": "ineq",
-            "fun": lambda p: float((np.dot(convs, p) - target_conv) / target_conv),
-            "jac": lambda _p: convs / target_conv,
+            "type": "eq",
+            "fun": lambda p: float((np.dot(convs, p) - min_conv) / min_conv),
+            "jac": lambda _p: convs / min_conv,
         },
     ]
 
@@ -230,9 +237,8 @@ def solve_classical_redington(
         cand = np.maximum(np.asarray(slsqp_res.x, dtype=float), 0.0)
         pv_err = abs(float(np.sum(cand)) - 1.0)
         dur_err = abs(float(np.dot(durs, cand)) - target_dur) / target_dur
-        min_conv = (1.0 + convexity_margin * 0.99) * liab_flat.convexity
-        conv_ok = float(np.dot(convs, cand)) >= min_conv
-        if pv_err <= 1e-8 and dur_err <= 1e-8 and conv_ok:
+        conv_err = abs(float(np.dot(convs, cand)) - min_conv) / min_conv
+        if pv_err <= 1e-8 and dur_err <= 1e-8 and conv_err <= 1e-8:
             p_best = cand
 
     units = (p_best * liab_flat.price) / prices
@@ -511,7 +517,7 @@ def build_stress_scenarios(
     parallel_bp: float = PARALLEL_SHIFT_BP,
     twist_bp: float = TWIST_BP,
 ) -> tuple[list[StressScenario], dict[str, str | float]]:
-    """Construct synthetic (parallel, steepener, flattener) and historical curve-move scenarios."""
+    """Construct synthetic (parallel, twist, butterfly) and historical curve-move scenarios."""
     n = len(CURVE_TENORS)
     scenarios: list[StressScenario] = [
         StressScenario(
@@ -543,6 +549,17 @@ def build_stress_scenarios(
                 f"-{int(twist_bp)} bp at 30Y (-{int(2 * twist_bp)} bp 2s30s flattening)."
             ),
             shifts=twist_shift_vector(short_bp=twist_bp, long_bp=-twist_bp),
+        ),
+        StressScenario(
+            scenario_id="butterfly_20y",
+            label=f"Butterfly (+{int(BUTTERFLY_BP)} bp at {int(BUTTERFLY_TENOR)}Y)",
+            description=(
+                f"Curvature shock: +{int(BUTTERFLY_BP)} bp at {int(BUTTERFLY_TENOR)}Y, none at "
+                "10Y and shorter or at 30Y, linear in between."
+            ),
+            shifts=np.where(
+                np.array(CURVE_TENORS) == BUTTERFLY_TENOR, BUTTERFLY_BP / 10_000.0, 0.0
+            ),
         ),
     ]
 
@@ -589,10 +606,8 @@ def evaluate_shift(
     holdings: Mapping[str, np.ndarray],
     shifts: np.ndarray,
 ) -> dict:
-    """PV and surplus changes of unit holdings when the input par yields move by `shifts`."""
-    shocked = bootstrap_curve(
-        base_curve.input_par_yields + shifts, tenors=base_curve.input_tenors
-    )
+    """PV and surplus changes of unit holdings when the par curve moves by `shifts`."""
+    shocked = shift_curve(base_curve, shifts)
 
     def _asset_pvs(curve: BootstrappedCurve) -> np.ndarray:
         return np.array(

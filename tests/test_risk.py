@@ -3,7 +3,7 @@
 import numpy as np
 import pytest
 
-from alm.config import CURVE_TENORS, KEY_RATE_TENORS
+from alm.config import CURVE_TENORS, KEY_RATE_LABELS, KEY_RATE_TENORS
 from alm.curve import bootstrap_curve
 from alm.risk import (
     coupon_bond,
@@ -98,6 +98,16 @@ def test_sum_of_krds_matches_effective_duration(par_yields: list[float]) -> None
         assert np.isclose(krd_sum, risk.effective_duration, rtol=1e-4, atol=1e-4), (
             f"sum(KRD)={krd_sum:.6f} vs eff_dur={risk.effective_duration:.6f}"
         )
+
+
+def test_a_par_bond_at_a_key_tenor_has_all_its_duration_at_that_key() -> None:
+    """Its price depends on its own par yield only, so every other key rate duration is zero."""
+    curve = bootstrap_curve([0.0466, 0.0482, 0.0498, 0.05, 0.0504, 0.0512, 0.0521, 0.0562, 0.0559])
+    assert 20.0 in KEY_RATE_TENORS
+    for tenor, label in zip(KEY_RATE_TENORS, KEY_RATE_LABELS, strict=True):
+        risk = curve_risk_metrics(coupon_bond(tenor, curve.par_yield_at(tenor)), curve)
+        assert risk.krd[label] == pytest.approx(risk.effective_duration, rel=1e-6)
+        assert all(abs(v) < 1e-6 for other, v in risk.krd.items() if other != label)
 
 
 def test_flat_curve_effective_duration_matches_modified_duration() -> None:

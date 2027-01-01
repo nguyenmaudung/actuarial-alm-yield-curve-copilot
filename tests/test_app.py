@@ -13,7 +13,7 @@ from streamlit.testing.v1 import AppTest
 
 from alm.config import CURVE_LABELS, DAILY_CSV, METRICS_JSON, ROOT
 from alm.pipeline import build_alm_metrics, build_daily_curve_table, write_json_deterministic
-from alm.rag import copilot
+from alm.rag import copilot, endpoint
 
 
 def _prepare_artifacts(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -140,9 +140,10 @@ def test_an_accepted_language_model_reply_is_labelled_as_screened_only(
     body = {"choices": [{"message": {"content": "See the locked payload for the figures."}}]}
     monkeypatch.setattr(
         copilot,
-        "_open_without_redirects",
+        "open_public",
         lambda _req, timeout: BytesIO(json.dumps(body).encode("utf-8")),
     )
+    monkeypatch.setattr(endpoint, "resolve_host", lambda _host, _port: ["93.184.216.34"])
 
     at = AppTest.from_file(str(ROOT / "app.py"), default_timeout=30)
     at.run()
@@ -157,6 +158,32 @@ def test_an_accepted_language_model_reply_is_labelled_as_screened_only(
     assert not at.exception, f"App raised exception on llm reply: {at.exception}"
     assert any("See the locked payload" in m.value for m in at.markdown)
     assert any("not a guarantee" in caption.value for caption in at.caption)
+
+
+def test_a_shock_without_a_discount_curve_warns_instead_of_crashing(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The top of both sliders implies negative discount factors: say so and keep rendering."""
+    _prepare_artifacts(tmp_path, monkeypatch)
+
+    at = AppTest.from_file(str(ROOT / "app.py"), default_timeout=30)
+    at.run()
+    at.slider(key="shock_parallel").set_value(300)
+    at.slider(key="shock_twist").set_value(150)
+    at.run()
+
+    assert not at.exception, f"App raised exception on an infeasible shock: {at.exception}"
+    assert any("cannot be priced" in warning.value for warning in at.warning)
+    assert "Liability PV change" not in [metric.label for metric in at.metric]
+    # Everything after the shock panel still renders.
+    headings = [heading.value for heading in at.subheader]
+    assert "Cash-flow matching (dedication)" in headings
+    assert "Governed Actuarial ALM Copilot" in headings
+
+    at.slider(key="shock_twist").set_value(0).run()
+    assert not at.warning
+    assert "Liability PV change" in [metric.label for metric in at.metric]
 
 
 def test_custom_shock_panel_agrees_with_the_precomputed_stress_test(

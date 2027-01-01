@@ -1,23 +1,63 @@
-"""Tests for knowledge base provenance, hybrid retriever, numeric guard, and audit log."""
+"""Tests for knowledge base provenance, retriever, numeric guard, endpoint guard and audit log."""
 
 import io
+import ipaddress
 import json
+import socket
+import sys
 import threading
+from collections.abc import Iterator
+from contextlib import contextmanager
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 from typing import Any
-from urllib.error import HTTPError
+from urllib.error import HTTPError, URLError
+from urllib.request import Request
 
 import pytest
 
 from alm.config import KB_DIR
+from alm.rag import endpoint
 from alm.rag.copilot import (
     _call_openai_compatible,
     answer_query,
     find_ungrounded_numbers,
     payload_sha256,
 )
+from alm.rag.endpoint import EndpointRefused, api_base_problem, is_public_address, open_public
 from alm.rag.retriever import HybridRetriever, named_references
+
+PUBLIC_IP = "93.184.216.34"
+
+
+@pytest.fixture(autouse=True)
+def fake_dns(monkeypatch: pytest.MonkeyPatch) -> dict[str, list[str]]:
+    """No test uses real DNS: a name answers with a public address unless the test says else."""
+    answers: dict[str, list[str]] = {}
+
+    def _resolve(host: str, _port: int) -> list[str]:
+        if host in answers:
+            return answers[host]
+        try:
+            ipaddress.ip_address(host)
+        except ValueError:
+            return [PUBLIC_IP]
+        return [host]
+
+    monkeypatch.setattr(endpoint, "resolve_host", _resolve)
+    return answers
+
+
+@contextmanager
+def _local_server(handler: type[BaseHTTPRequestHandler]) -> Iterator[int]:
+    """Serve `handler` on a loopback port for the duration of the block."""
+    server = HTTPServer(("127.0.0.1", 0), handler)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    try:
+        yield server.server_port
+    finally:
+        server.shutdown()
+        server.server_close()
 
 
 def _sample_payload() -> dict[str, Any]:
@@ -267,11 +307,37 @@ def test_documents_named_in_the_query_are_always_retrieved() -> None:
     [
         "http://api.openai.com/v1",
         "https://localhost:11434/v1",
+        "https://localhost./v1",
         "https://127.0.0.1/v1",
+        "https://127.1/v1",
+        "https://0177.0.0.1/v1",
+        "https://0x7f.0.0.1/v1",
+        "https://2130706433/v1",
+        "https://169.254.43518/v1",
         "https://10.0.0.5/v1",
+        "https://192.168.1.1/v1",
+        "https://100.100.100.200/latest",
         "https://169.254.169.254/latest",
+        "https://168.63.129.16/metadata",
+        "https://224.0.0.1/v1",
+        "https://[::1]/v1",
+        "https://[::ffff:127.0.0.1]/v1",
+        "https://[::127.0.0.1]/v1",
+        "https://[64:ff9b::a9fe:a9fe]/v1",
+        "https://[fd00:ec2::254]/v1",
+        "https://[fe80::1]/v1",
+        "https://[fec0::1]/v1",
         "https://metadata.internal/v1",
+        "https://metadata.google.internal./v1",
         "https://intranet/v1",
+        "https://user:password@api.openai.com/v1",
+        "https://127.0.0.1\\@api.openai.com/v1",
+        "https://%31%32%37%2e0.0.1/v1",
+        "https://api.openai.com/v1?next=x",
+        "https://api.openai.com/v1#x",
+        "https://api.openai.com /v1",
+        "https://[::1/v1",
+        "https://api.openai.com:99999/v1",
     ],
 )
 def test_llm_mode_refuses_unsafe_endpoints_without_calling_them(
@@ -353,8 +419,129 @@ def test_readonly_audit_log_falls_back_gracefully(
     assert resp.audit_record["model_mode"] == "template"
 
 
-def test_llm_call_does_not_follow_redirects() -> None:
+@pytest.mark.parametrize(
+    "addresses",
+    [
+        ["127.0.0.1"],
+        ["10.1.2.3"],
+        ["169.254.169.254"],
+        ["::1"],
+        ["fd00:ec2::254"],
+        [PUBLIC_IP, "192.168.0.1"],
+        [],
+    ],
+)
+def test_a_name_that_resolves_to_a_private_address_is_refused(
+    addresses: list[str],
+    fake_dns: dict[str, list[str]],
+) -> None:
+    """The host name looks public; what it resolves to decides."""
+    fake_dns["llm.example.com"] = addresses
+    problem = api_base_problem("https://llm.example.com/v1")
+    assert problem == "private network addresses are not allowed"
+
+
+def test_a_name_that_cannot_be_resolved_is_refused(monkeypatch: pytest.MonkeyPatch) -> None:
+    def _no_such_host(_host: str, _port: int) -> list[str]:
+        raise socket.gaierror("no such host")
+
+    monkeypatch.setattr(endpoint, "resolve_host", _no_such_host)
+    problem = api_base_problem("https://nowhere.example.com/v1")
+    assert problem == "the host name could not be resolved"
+
+
+@pytest.mark.parametrize(
+    "api_base",
+    [
+        "https://api.openai.com/v1",
+        "https://api.openai.com./v1",
+        "https://my-llm.example.co.uk:8443/openai/v1",
+        "https://8.8.8.8/v1",
+        "https://[2606:4700:4700::1111]/v1",
+        "  https://api.openai.com/v1  ",
+    ],
+)
+def test_public_https_endpoints_are_accepted(api_base: str) -> None:
+    assert api_base_problem(api_base) is None
+
+
+def test_address_classification_of_wrapped_and_public_addresses() -> None:
+    assert is_public_address("::ffff:8.8.8.8") and is_public_address("64:ff9b::808:808")
+    assert not is_public_address("::ffff:10.0.0.1")
+    assert not is_public_address("2002:7f00:1::")  # 6to4 around 127.0.0.1
+
+
+def test_llm_mode_is_off_in_the_browser_build(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(sys, "platform", "emscripten")
+    assert "in-browser demo" in str(api_base_problem("https://api.openai.com/v1"))
+
+
+@pytest.mark.parametrize("scheme", ["http", "https"])
+def test_the_address_is_checked_again_when_connecting(
+    scheme: str,
+    fake_dns: dict[str, list[str]],
+) -> None:
+    """DNS rebinding: public at the first look, private at the moment of connecting."""
+    with socket.create_server(("127.0.0.1", 0)) as listener:
+        listener.settimeout(0.5)
+        url = f"{scheme}://rebind.example.com:{listener.getsockname()[1]}/v1"
+        assert api_base_problem(url.replace("http://", "https://")) is None
+        fake_dns["rebind.example.com"] = ["127.0.0.1"]
+
+        with pytest.raises(URLError) as failure:
+            open_public(Request(url, data=b"{}"), timeout=5)
+
+        assert isinstance(failure.value.reason, EndpointRefused)
+        with pytest.raises(TimeoutError):
+            listener.accept()  # nothing ever connected
+
+
+def test_the_checked_address_is_used_under_the_typed_host_name(
+    fake_dns: dict[str, list[str]],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Connecting by address must not change the Host header or the TLS server name."""
+    hosts: list[str] = []
+
+    class _Handler(BaseHTTPRequestHandler):
+        def do_POST(self) -> None:  # noqa: N802
+            self.rfile.read(int(self.headers.get("Content-Length", 0)))
+            hosts.append(self.headers["Host"])
+            self.send_response(200)
+            self.end_headers()
+            self.wfile.write(b"ok")
+
+        def log_message(self, *args: Any) -> None:
+            pass
+
+    fake_dns["llm.example.com"] = ["127.0.0.1"]
+    monkeypatch.setattr(endpoint, "is_public_address", lambda _address: True)  # loopback stand-in
+    with _local_server(_Handler) as port:
+        request = Request(f"http://llm.example.com:{port}/v1", data=b"{}")
+        with open_public(request, timeout=5) as response:
+            assert response.read() == b"ok"
+    assert hosts == [f"llm.example.com:{port}"]
+
+    handshake: list[bytes] = []
+    with socket.create_server(("127.0.0.1", 0)) as listener:
+
+        def _read_client_hello() -> None:
+            connection, _ = listener.accept()
+            with connection:
+                handshake.append(connection.recv(65536))
+
+        reader = threading.Thread(target=_read_client_hello, daemon=True)
+        reader.start()
+        secure = Request(f"https://llm.example.com:{listener.getsockname()[1]}/v1", data=b"{}")
+        with pytest.raises(URLError):
+            open_public(secure, timeout=5)
+        reader.join(timeout=5)
+    assert b"llm.example.com" in handshake[0]  # server name indication is sent in the clear
+
+
+def test_llm_call_does_not_follow_redirects(monkeypatch: pytest.MonkeyPatch) -> None:
     """A public endpoint must not be able to bounce the server's request to another address."""
+    monkeypatch.setattr(endpoint, "is_public_address", lambda _address: True)  # loopback stand-in
     hits: list[str] = []
 
     class _Handler(BaseHTTPRequestHandler):
@@ -373,21 +560,40 @@ def test_llm_call_does_not_follow_redirects() -> None:
         def log_message(self, *args: Any) -> None:
             pass
 
-    server = HTTPServer(("127.0.0.1", 0), _Handler)
-    threading.Thread(target=server.serve_forever, daemon=True).start()
-    try:
-        with pytest.raises(HTTPError):
-            _call_openai_compatible(
-                query="q",
-                payload=_sample_payload(),
-                retrieved=[],
-                api_key="sk-test",
-                api_base=f"http://127.0.0.1:{server.server_port}",
-                model="m",
-                temperature=0.0,
-            )
-    finally:
-        server.shutdown()
-        server.server_close()
+    with _local_server(_Handler) as port, pytest.raises(HTTPError) as failure:
+        _call_openai_compatible(
+            query="q",
+            payload=_sample_payload(),
+            retrieved=[],
+            api_key="sk-test",
+            api_base=f"http://127.0.0.1:{port}",
+            model="m",
+            temperature=0.0,
+        )
 
+    assert failure.value.code == 302
     assert hits == []
+
+
+def test_template_answer_keeps_the_percent_sign_on_very_small_changes(tmp_path: Path) -> None:
+    payload = _sample_payload()
+    payload["stress_scenario"]["portfolios"]["curve_matched"] = {
+        "surplus_change": 637.19,
+        "surplus_change_pct_liab": 0.000039,
+    }
+
+    resp = answer_query(
+        query="Explain ASOP 23.",
+        payload=payload,
+        retriever=HybridRetriever.from_directory(KB_DIR),
+        audit_log_path=tmp_path / "audit.jsonl",
+    )
+
+    assert "(0.0039% of base liability PV)" in resp.answer
+    assert find_ungrounded_numbers(resp.answer, payload, resp.retrieved) == []
+
+
+def test_screen_accepts_small_amounts_published_to_three_decimals_of_a_million() -> None:
+    payload = {"surplus_change": 637.19}
+    assert find_ungrounded_numbers("The surplus rose +$0.001M.", payload, []) == []
+    assert find_ungrounded_numbers("The surplus rose +$0.002M.", payload, []) == ["0.002"]
