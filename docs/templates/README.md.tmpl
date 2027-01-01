@@ -6,7 +6,7 @@ Compare how well two bond portfolios protect a long-term liability when Treasury
 [![Live app](https://img.shields.io/badge/live%20app-Streamlit-1f4e79)](https://nguyenmaudung-treasury-alm.streamlit.app)
 ![Python 3.12](https://img.shields.io/badge/python-3.12-1f4e79)
 
-Live demo: LIVE_DEMO_URL
+**Live demo:** https://nguyenmaudung-treasury-alm.streamlit.app (if it is asleep, press the wake-up button)
 
 [Run in your browser](https://nguyenmaudung.github.io/actuarial-alm-yield-curve-copilot/)
 for template mode only. The first visit downloads Python and can take a minute or two.
