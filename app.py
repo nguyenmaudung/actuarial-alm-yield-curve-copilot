@@ -250,7 +250,7 @@ def _render_curve_and_risk_tab(
 
     st.subheader(f"Liability and asset risk ({metrics['valuation_date']})")
     liab = metrics["liability"]
-    l_cols = st.columns(5)
+    l_cols = [*st.columns(3), *st.columns(3)]  # three a row, so values are not cut off
     l_cols[0].metric("Liability Curve PV", f"${liab['curve_pv']:,.0f}")
     l_cols[1].metric("Implied Flat IRR", f"{liab['flat_irr'] * 100.0:.3f}%")
     l_cols[2].metric("Effective Duration", f"{liab['effective_duration']:.4f} yr")
@@ -271,8 +271,10 @@ def _render_curve_and_risk_tab(
         }
         for a in metrics["assets"]
     ]
+    assets = pd.DataFrame(asset_rows)
+    key_rates = [f"KRD {tenor}" for tenor in KEY_RATE_LABELS]
     ui.table(
-        pd.DataFrame(asset_rows),
+        assets.drop(columns=key_rates),
         {
             "Maturity (Y)": "%.0f",
             "Coupon (%)": "%.2f%%",
@@ -280,9 +282,10 @@ def _render_curve_and_risk_tab(
             "Flat ModDur": "%.4f",
             "EffDur": "%.4f",
             "EffConv": "%.2f",
-            **{f"KRD {tenor}": "%.3f" for tenor in KEY_RATE_LABELS},
         },
     )
+    st.caption("Key rate durations of the same assets (years).")
+    ui.table(assets[["Asset", *key_rates]], dict.fromkeys(key_rates, "%.3f"))
 
     if data_quality is not None:
         with st.expander("ASOP 23 Data Quality Summary"):
@@ -402,17 +405,18 @@ def _render_immunization_and_stress_tab(metrics: dict[str, Any], metrics_path: P
                 "Duration match error": p["duration_rel_error"],
             }
         )
+    diagnostics = pd.DataFrame(diag_rows)
+    errors = ["PV match error", "Duration match error"]
     ui.table(
-        pd.DataFrame(diag_rows),
+        diagnostics.drop(columns=errors),
         {
             "Effective duration (yr)": "%.4f",
             "Curve convexity": "%.2f",
             "Starting surplus": "dollar",
             "KRD mismatch (L2, yr)": "%.4f",
-            "PV match error": "%.2e",
-            "Duration match error": "%.2e",
         },
     )
+    ui.table(diagnostics[["Portfolio", *errors]], dict.fromkeys(errors, "%.2e"))
     st.caption(
         f"Liability: effective duration {liab['effective_duration']:.4f} yr, effective convexity "
         f"{liab['effective_convexity']:.2f}. Match errors are on each portfolio's own basis "
@@ -473,7 +477,7 @@ def _render_immunization_and_stress_tab(metrics: dict[str, Any], metrics_path: P
         tickvals=labels,
         ticktext=[label.split(" (")[0].replace(" to ", "<br>to ") for label in labels],
     )
-    ui.chart(impact, "Surplus change by shock", "Scenario", "Change ($ millions)", "%{y:$.3f}M")
+    ui.chart(impact, "Surplus change by shock", "", "Change ($ millions)", "%{y:$.3f}M")
 
     shifts = ("2Y", "10Y", "20Y", "30Y")
     results = pd.DataFrame(
@@ -490,13 +494,17 @@ def _render_immunization_and_stress_tab(metrics: dict[str, Any], metrics_path: P
             for s in stress
         ]
     )
-    ui.table(
-        results,
-        {
-            **{f"{k} shift (bp)": "%.1f" for k in shifts},
-            **{col: "$%.3f" for col in results if col.endswith("($M)")},
-        },
+    # Two narrow tables on screen; the download keeps every column in one.
+    shift_columns = [f"{k} shift (bp)" for k in shifts]
+    ui.table(results[["Scenario", *shift_columns]], dict.fromkeys(shift_columns, "%.1f"))
+    st.caption("Change in liability present value and in each portfolio's surplus ($ millions).")
+    changes = results.drop(columns=shift_columns).rename(
+        columns={
+            "Liability PV change ($M)": "Liability PV",
+            **{f"{label} surplus change ($M)": label for label in ui.PORTFOLIOS.values()},
+        }
     )
+    ui.table(changes, dict.fromkeys(changes.columns[1:], "$%.3f"))
     st.download_button(
         "Download stress results (CSV)",
         data=results.to_csv(index=False, lineterminator="\n"),
@@ -595,7 +603,12 @@ def _render_governed_copilot_tab(
             }
             for hit in resp.retrieved
         ]
-        ui.table(pd.DataFrame(chunk_rows), {"RRF": "%.4f", "BM25": "%.3f", "TF-IDF": "%.3f"})
+        chunks = pd.DataFrame(chunk_rows)
+        ui.table(chunks[["Document", "Section", "Official URL"]], {}, links=("Official URL",))
+        ui.table(
+            chunks[["Chunk ID", "Version", "RRF", "BM25", "TF-IDF"]],
+            {"RRF": "%.4f", "BM25": "%.3f", "TF-IDF": "%.3f"},
+        )
 
         if resp.audit_logged_to_disk:
             st.success(f"Audit record appended to `{audit_path}` (mode: `{resp.model_mode}`).")

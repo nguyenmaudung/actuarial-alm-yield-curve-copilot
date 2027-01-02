@@ -19,6 +19,8 @@ BLUE, ORANGE, TEAL, PURPLE, SLATE = COLORS = (
 LOSS = "#c0392b"
 INK = "#14213d"
 SERIF = "Georgia, 'Times New Roman', serif"
+# No mode bar to cover titles; fixed axes below keep a touch from zooming the page's charts.
+PLOT_CONFIG = {"displayModeBar": False, "scrollZoom": False}
 HEADER_IMAGE = Path(__file__).resolve().parents[1] / "assets" / "header.jpg"
 PORTFOLIOS = {
     "classical": "Redington",
@@ -33,12 +35,14 @@ TEMPLATE = go.layout.Template(
         paper_bgcolor="white",
         font={"family": "Arial, sans-serif", "color": INK, "size": 13},
         title={"x": 0, "xanchor": "left", "font": {"size": 18, "family": SERIF}},
-        xaxis={"showgrid": False, "automargin": True, "zeroline": False},
+        dragmode=False,
+        xaxis={"showgrid": False, "automargin": True, "zeroline": False, "fixedrange": True},
         yaxis={
             "gridcolor": "#e5eaf0",
             "showgrid": True,
             "zerolinecolor": "#aab6c2",
             "automargin": True,
+            "fixedrange": True,
         },
         legend={"orientation": "h", "x": 0, "y": 1.02, "yanchor": "bottom"},
         hovermode="x unified",
@@ -86,15 +90,13 @@ def chart(
         template=TEMPLATE, title=title, xaxis_title=x_title, yaxis_title=y_title, height=height
     )
     figure.update_traces(hovertemplate=hover + "<extra>%{fullData.name}</extra>")
-    st.plotly_chart(figure, theme=None)
+    st.plotly_chart(figure, theme=None, config=PLOT_CONFIG)
 
 
-def table(frame: pd.DataFrame, formats: Mapping[str, str]) -> None:
+def table(
+    frame: pd.DataFrame, formats: Mapping[str, str], links: tuple[str, ...] = ()
+) -> None:
     """Keep numeric columns sortable and round only for display."""
-    st.dataframe(
-        frame,
-        column_config={
-            name: st.column_config.NumberColumn(format=fmt) for name, fmt in formats.items()
-        },
-        hide_index=True,
-    )
+    config = {name: st.column_config.NumberColumn(format=fmt) for name, fmt in formats.items()}
+    config |= {name: st.column_config.LinkColumn(display_text="Open") for name in links}
+    st.dataframe(frame, column_config=config, hide_index=True)

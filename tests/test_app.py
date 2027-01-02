@@ -111,8 +111,14 @@ def test_app_renders_all_three_tabs_without_exception(
 
     assert len(downloads) == 1
     exported = pd.read_csv(StringIO(downloads[0]))
-    displayed = next(d.value for d in at.dataframe if "Scenario" in d.value)
-    pd.testing.assert_frame_equal(exported, displayed, check_dtype=False)
+    shifts, changes = [d.value for d in at.dataframe if "Scenario" in d.value]
+    displayed = shifts.merge(changes, on="Scenario", sort=False)
+    assert len(displayed) == len(exported)
+    # Same values as the download; the on-screen change columns have shorter names.
+    displayed.columns = exported[
+        [*shifts.columns, *(c for c in exported if c not in shifts.columns)]
+    ].columns
+    pd.testing.assert_frame_equal(exported[displayed.columns], displayed, check_dtype=False)
     assert exported["Scenario"].tolist() == [s["label"] for s in stress]
     assert exported["KRD-optimized surplus change ($M)"].tolist() == pytest.approx(
         [s["portfolios"]["curve_matched"]["surplus_change"] / 1e6 for s in stress]
@@ -245,3 +251,19 @@ def test_header_renders_with_and_without_its_image(tmp_path: Path) -> None:
     for image in (ROOT / "assets" / "header.jpg", tmp_path / "missing.jpg"):
         at = AppTest.from_function(page, args=(str(image),), default_timeout=30).run()
         assert not at.exception and [t.value for t in at.title] == ["Title"]
+
+
+def test_no_metric_row_has_more_than_four_columns() -> None:
+    def blocks(node):
+        yield node
+        for child in getattr(node, "children", {}).values():
+            yield from blocks(child)
+
+    app = AppTest.from_file(str(ROOT / "app.py"), default_timeout=60).run()
+    rows = []
+    for node in blocks(app._tree):
+        children = getattr(node, "children", {}).values()
+        columns = [child for child in children if child.type == "column"]
+        if any(leaf.type == "metric" for column in columns for leaf in blocks(column)):
+            rows.append(len(columns))
+    assert rows and max(rows) <= 4
