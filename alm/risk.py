@@ -10,7 +10,6 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 
 import numpy as np
-from scipy.optimize import brentq
 
 from alm.config import BUMP, FACE, KEY_RATE_LABELS, KEY_RATE_TENORS, LIABILITY, LiabilityConfig
 from alm.curve import BootstrappedCurve, bootstrap_from_par_grid
@@ -126,6 +125,8 @@ def implied_flat_yield(schedule: CashFlowSchedule, target_pv: float) -> float:
 
     def objective(y: float) -> float:
         return flat_price(schedule, y) - target_pv
+
+    from scipy.optimize import brentq
 
     return float(brentq(objective, -0.20, 1.00, xtol=1e-13, rtol=1e-13))
 

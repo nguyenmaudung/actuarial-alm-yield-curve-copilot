@@ -8,7 +8,6 @@ from dataclasses import dataclass
 from pathlib import Path
 
 import numpy as np
-from sklearn.feature_extraction.text import TfidfVectorizer
 
 from alm.config import KB_DIR
 
@@ -179,6 +178,9 @@ class HybridRetriever:
             term: math.log(1.0 + (n_docs - freq + 0.5) / (freq + 0.5))
             for term, freq in df.items()
         }
+
+        # Imported here: only a copilot question needs it, and it is slow to load.
+        from sklearn.feature_extraction.text import TfidfVectorizer
 
         self._vectorizer = TfidfVectorizer(
             lowercase=True,

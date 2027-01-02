@@ -17,6 +17,7 @@ APP_FILES = (
     "alm/rag/knowledge_base/*.md",
     "reports/*.json",
     "reports/*.csv",
+    "assets/header.jpg",
 )
 PAGE = """<!doctype html>
 <html lang="en">

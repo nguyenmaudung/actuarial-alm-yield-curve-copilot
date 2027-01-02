@@ -5,7 +5,6 @@ from dataclasses import dataclass
 
 import numpy as np
 import pandas as pd
-from scipy.optimize import linprog, minimize
 
 from alm.config import (
     ASSET_MATURITIES,
@@ -166,6 +165,8 @@ def solve_classical_redington(
     least convexity that meets them is required first; among the portfolios that reach it, the
     most diversified (smallest sum of squared weights) is taken.
     """
+    from scipy.optimize import linprog, minimize
+
     liab_flat: FlatYieldMetrics = flat_yield_metrics(liability, flat_yield)
     asset_flats = [flat_yield_metrics(a.schedule, flat_yield) for a in assets]
 
@@ -296,6 +297,8 @@ def solve_curve_immunization(
     asset_curve_risks: Sequence[CurveRiskMetrics] | None = None,
 ) -> PortfolioSolution:
     """Solve curve-based immunization: match PV and effective duration, minimize KRD mismatch."""
+    from scipy.optimize import linprog, minimize
+
     cache = build_bumped_curve_cache(curve)
     l_risk = (
         curve_risk_metrics(liability, curve, cache=cache)

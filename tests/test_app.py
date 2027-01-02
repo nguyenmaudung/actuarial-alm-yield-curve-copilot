@@ -213,3 +213,35 @@ def test_custom_shock_panel_agrees_with_the_precomputed_stress_test(
         assert shown[f"Surplus change: {portfolio['label']}"] == (
             f"{'-' if value < 0 else '+'}${abs(value) / 1e6:,.3f}M"
         )
+
+
+def test_custom_shock_cache_is_keyed_by_the_files_it_reads(tmp_path: Path) -> None:
+    import app
+
+    source = tmp_path / "metrics.json"
+    source.write_bytes(METRICS_JSON.read_bytes())
+    os.utime(source, ns=(10**9, 10**9))
+    version = app._stamp(source)
+    first = app._custom_shock(str(source), 100, 0, version)
+
+    changed = json.loads(source.read_text(encoding="utf-8"))
+    for portfolio in changed["portfolios"].values():
+        portfolio["units"] = {name: 2 * units for name, units in portfolio["units"].items()}
+    source.write_text(json.dumps(changed), encoding="utf-8")
+    os.utime(source, ns=(2 * 10**9, 2 * 10**9))
+    assert app._stamp(source) != version
+    second = app._custom_shock(str(source), 100, 0, app._stamp(source))
+    assert second != first
+
+
+def test_header_renders_with_and_without_its_image(tmp_path: Path) -> None:
+    def page(image: str) -> None:
+        from pathlib import Path
+
+        from alm import ui
+
+        ui.header("Title", "Sentence.", Path(image))
+
+    for image in (ROOT / "assets" / "header.jpg", tmp_path / "missing.jpg"):
+        at = AppTest.from_function(page, args=(str(image),), default_timeout=30).run()
+        assert not at.exception and [t.value for t in at.title] == ["Title"]

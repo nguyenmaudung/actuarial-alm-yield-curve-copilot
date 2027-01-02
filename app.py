@@ -22,6 +22,7 @@ from alm.config import (
     KB_DIR,
     KEY_RATE_LABELS,
     METRICS_JSON,
+    ROOT,
     LiabilityConfig,
 )
 from alm.curve import bootstrap_curve
@@ -64,8 +65,13 @@ def _load_daily_csv(path_str: str) -> pd.DataFrame | None:
     return pd.read_csv(path)
 
 
-@st.cache_resource(show_spinner=False)
-def _load_retriever() -> HybridRetriever:
+def _stamp(*paths: Path) -> tuple[int, ...]:
+    """Cache key: modification times of the files a cached value is built from."""
+    return tuple(path.stat().st_mtime_ns for path in paths)
+
+
+@st.cache_resource(max_entries=1, show_spinner=False)
+def _load_retriever(version: tuple[int, ...]) -> HybridRetriever:
     """Build deterministic BM25 + TF-IDF RRF retriever over local knowledge summaries."""
     return HybridRetriever.from_directory(KB_DIR)
 
@@ -85,8 +91,14 @@ def _dollars(value: float) -> str:
     return f"{'-' if value < 0 else ''}${abs(value):,.0f}"
 
 
-def _custom_shock(metrics_path_str: str, parallel_bp: int, twist_bp: int) -> dict[str, Any]:
-    """Revalue the saved holdings after shifting the latest par curve."""
+@st.cache_data(max_entries=200, show_spinner=False)
+def _custom_shock(
+    metrics_path_str: str, parallel_bp: int, twist_bp: int, version: tuple[int, ...]
+) -> dict[str, Any]:
+    """Revalue the saved holdings after shifting the latest par curve.
+
+    ``version`` covers the metrics file and the pricing code, so neither can go stale.
+    """
     metrics = _load_json(metrics_path_str)
     curve = bootstrap_curve(metrics["latest_curve"]["par_yields"])
     assets = build_asset_universe(curve)
@@ -203,7 +215,7 @@ def _render_curve_and_risk_tab(
     for field, label, color, dash in (
         ("grid_par", "Par (PCHIP)", ui.BLUE, "solid"),
         ("grid_spot", "Spot", ui.ORANGE, "solid"),
-        ("grid_forward", "6-month forward", ui.GREEN, "dash"),
+        ("grid_forward", "6-month forward", ui.TEAL, "dash"),
     ):
         curve.add_scatter(
             x=snap["grid_maturities"],
@@ -293,7 +305,8 @@ def _render_custom_shock(metrics: dict[str, Any], metrics_path: Path) -> None:
         key="shock_twist",
     )
     try:
-        shock = _custom_shock(str(metrics_path), parallel_bp, twist_bp)
+        version = _stamp(metrics_path, *sorted((ROOT / "alm").glob("*.py")))
+        shock = _custom_shock(str(metrics_path), parallel_bp, twist_bp, version)
     except ValueError:
         # A very high, steep par curve has no positive discount factor at long maturities.
         st.warning(
@@ -304,7 +317,8 @@ def _render_custom_shock(metrics: dict[str, Any], metrics_path: Path) -> None:
     columns = [*st.columns(2), *st.columns(2)]  # two rows, so portfolio names are not cut off
     columns[0].metric("Liability PV change", _millions(shock["liability_pv_change"]))
     for column, key in zip(columns[1:], PORTFOLIO_KEYS, strict=True):
-        column.metric(
+        ui.surplus_metric(
+            column,
             f"Surplus change: {metrics['portfolios'][key]['label']}",
             _millions(shock["portfolios"][key]["surplus_change"]),
         )
@@ -317,12 +331,14 @@ def _render_dedication(metrics: dict[str, Any]) -> None:
         return
     zero, coupon = match["zero"], match["coupon"]
     st.subheader("Cash-flow matching (dedication)")
-    columns = st.columns(4)
+    columns = [*st.columns(2), *st.columns(2)]  # two rows, so labels are not cut off
     columns[0].metric("Zero-coupon set: cost", _dollars(zero["cost"]))
     columns[1].metric("Coupon-bond set: cost", _dollars(coupon["cost"]))
     columns[2].metric("Extra cost of coupon bonds", _dollars(coupon["premium_over_pv"]))
-    columns[3].metric(
-        "Largest surplus change in the stresses", _millions(coupon["largest_surplus_change"])
+    ui.surplus_metric(
+        columns[3],
+        "Largest surplus change in the stresses",
+        _millions(coupon["largest_surplus_change"]),
     )
 
     years = [row["year"] for row in coupon["annual"]]
@@ -539,7 +555,9 @@ def _render_governed_copilot_tab(
     run_clicked = st.button("Ask Governed Copilot", key="copilot_submit")
 
     if run_clicked and query.strip():
-        retriever = _load_retriever()
+        retriever = _load_retriever(
+            _stamp(*sorted(KB_DIR.glob("*.md")), ROOT / "alm" / "rag" / "retriever.py")
+        )
         resp = answer_query(
             query=query.strip(),
             payload=payload,
@@ -603,7 +621,8 @@ def _render_headlines(metrics: dict[str, Any]) -> None:
     )
     cards[1].metric("Effective duration", f"{liability['effective_duration']:.4f} yr", border=True)
     for card, key in zip(cards[2:], ("classical", "curve_matched"), strict=True):
-        card.metric(
+        ui.surplus_metric(
+            card,
             f"{ui.PORTFOLIOS[key]} · steepener",
             _millions(portfolios[key]["surplus_change"]),
             border=True,
@@ -613,10 +632,10 @@ def _render_headlines(metrics: dict[str, Any]) -> None:
 
 def main() -> None:
     """Main Streamlit entry point."""
-    st.title("Treasury yield curves and liability hedging")
-    st.write(
+    ui.header(
+        "Treasury yield curves and liability hedging",
         "How much surplus does each bond portfolio gain or lose when short and long rates "
-        "move in different directions?"
+        "move in different directions?",
     )
 
     metrics_path = _artifact_path("ALM_METRICS_PATH", METRICS_JSON)

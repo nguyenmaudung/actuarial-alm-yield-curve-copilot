@@ -1,9 +1,11 @@
 [theme]
 base = "light"
-primaryColor = "#1f4e79"
+primaryColor = "#1b3a6b"
 backgroundColor = "#ffffff"
-secondaryBackgroundColor = "#f4f6f9"
-textColor = "#1c2430"
+secondaryBackgroundColor = "#eef1f6"
+textColor = "#14213d"
+redColor = "#c0392b"
+headingFont = "serif"
 
 [server]
 headless = true

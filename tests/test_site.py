@@ -18,6 +18,7 @@ def test_site_bundle_contains_every_file_it_references(tmp_path: Path) -> None:
         assert (out / name).is_file(), name
     for required in (
         "app.py",
+        "assets/header.jpg",
         "alm/ui.py",
         "alm/immunize.py",
         "alm/rag/copilot.py",
